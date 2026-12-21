@@ -1,0 +1,78 @@
+// node --test patch/test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as FX from './extras.js'
+
+const S = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
+const task = (id, cue, onset = null, arrival = null, returned = null) => ({ id, target: S[0], cue, onset, arrival, returned })
+
+test('連點只算第一下，停頓後恢復', () => {
+  const gate = FX.tapGate()
+  assert.deepEqual([0, 90, 180, 270, 360, 700].map(ms => gate.accept(ms * 1000)), [true, false, false, false, false, true])
+})
+
+test('復原依序退回，最後移除整趟', () => {
+  let tasks = [task(1, 1, 2, 3, 4)]
+  tasks = FX.undoLast(tasks); assert.equal(tasks[0].returned, null)
+  tasks = FX.undoLast(tasks); assert.equal(tasks[0].arrival, null)
+  tasks = FX.undoLast(tasks); assert.equal(tasks[0].onset, null)
+  assert.deepEqual(FX.undoLast(tasks), [])
+  assert.deepEqual(FX.undoLast([]), [])
+})
+
+test('隨機六點每輪各一次且不連續重複', () => {
+  for (let run = 0; run < 200; run++) {
+    const tasks = []
+    for (let i = 0; i < 24; i++) tasks.push({ target: FX.nextRandom(S, tasks) })
+    for (let i = 0; i < 24; i += 6) assert.equal(new Set(tasks.slice(i, i + 6).map(t => t.target)).size, 6)
+    for (let i = 1; i < 24; i++) assert.notEqual(tasks[i].target, tasks[i - 1].target)
+  }
+})
+
+test('語音時間只更新尚未標記的最後一趟', () => {
+  const live = { state: 'RECORDING', tasks: [task(1, 100)] }
+  assert.equal(FX.moveCue(live, 1, 400).tasks[0].cue, 400)
+  assert.equal(FX.moveCue({ ...live, tasks: [task(1, 100, 300)] }, 1, 400), undefined)
+  assert.equal(FX.moveCue(live, 2, 400), undefined)
+  assert.equal(FX.moveCue({ ...live, state: 'RECORDED' }, 1, 400), undefined)
+  assert.equal(FX.moveCue(undefined, 1, 400), undefined)
+})
+
+test('只隔離壞掉的場次', () => {
+  const validate = v => { if (v.sessions.some(s => s.bad) || !v.profiles.some(p => p.participant === v.player)) throw Error('壞') }
+  const data = { version: 1, revision: 3, player: 'A', profiles: [{ participant: 'A' }], sessions: [{ id: 1 }, { id: 2, bad: true }, { id: 3 }] }
+  assert.deepEqual(FX.salvage(data, validate).sessions.map(s => s.id), [1, 3])
+  assert.equal(FX.salvage({ ...data, version: 2 }, validate), undefined)
+})
+
+test('影片片段缺漏時只取連續部分', () => {
+  const part = seq => ({ seq, sid: 's', type: 'video/webm', blob: new Blob(['x']), durationMs: (seq + 1) * 1000, frames: [{ t: seq }], visualFrames: [] })
+  const clip = FX.joinParts([part(0), part(1), part(3)])
+  assert.deepEqual([clip.durationMs, clip.blob.size, clip.frames.length], [2000, 2, 2])
+  assert.equal(FX.joinParts([part(1)]), undefined)
+})
+
+test('模擬軌跡的建議時間誤差在 250 ms 內', () => {
+  // 1000 ms 啟動，1800 ms 到位，2300 ms 離開，3100 ms 回位；含點位雜訊
+  const ease = u => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2
+  let seed = 1
+  const noise = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - .5) * .006
+  const frames = Array.from({ length: 120 }, (_, i) => {
+    const t = i * 33, x = .5 + .2 * (ease((t - 1000) / 800) - ease((t - 2300) / 800))
+    const at = y => [x + noise(), y + noise(), .9]
+    return { t, points: [.4, .4, .55, .55, .7, .7, .72, .72, .73, .73].map(at) }
+  })
+  for (const [field, truth] of [['onset', 1000], ['arrival', 1800], ['returned', 3100]]) {
+    const error = Math.abs(FX.suggestTime(frames, field, 0, 4000, 16 / 9) - truth)
+    assert.ok(error <= 250, field + ' ' + error)
+    console.log(field, '誤差', error, 'ms')
+  }
+  assert.throws(() => FX.suggestTime(frames.slice(0, 25), 'onset', 0, 4000, 16 / 9), /幅度太小/)
+  assert.throws(() => FX.suggestTime([], 'onset', 0, 4000, 16 / 9), /不足/)
+})
+
+test('目標重點與快慢差', () => {
+  assert.ok(FX.isFocus('到位穩定', 'arrival') && !FX.isFocus('到位穩定', 'outward'))
+  assert.equal(FX.spread([{ a: 1 }, { a: null }, { a: 3 }], 'a'), 2)
+  assert.equal(FX.spread([{ a: 1 }], 'a'), null)
+})
