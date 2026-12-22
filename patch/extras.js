@@ -170,9 +170,9 @@ export function joinParts(list) {
   const gap = list.findIndex((part, index) => part.seq !== index)
   const good = gap < 0 ? list : list.slice(0, gap)
   if (!good.length) return
-  const { sid, participant, source, startUs, type } = good[0]
+  const { sid, participant, source, startUs, full, type } = good[0]
   return {
-    sid, participant, source, startUs,
+    sid, participant, source, startUs, full,
     blob: new Blob(good.map(part => part.blob), { type }), durationMs: good.at(-1).durationMs,
     frames: good.flatMap(part => part.frames), visualFrames: good.flatMap(part => part.visualFrames),
   }
@@ -228,7 +228,7 @@ export async function fetchVision(onProgress) {
 
 // ---- 由點位建議事件時間 ----
 
-const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
+export const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
 
 // 以髖部中點離開起點的距離（除以腿長）推估。回傳影片毫秒；只供定位畫面，不直接寫入計時。
 export function suggestTime(frames, field, fromMs, toMs, aspect) {

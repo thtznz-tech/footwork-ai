@@ -105,8 +105,28 @@ edit('E.jsx(mz,{sid:J.id',
 edit('G(!0),E.jsxs("details",',
   'FX.unsavedCount(t.sessions)>=5&&E.jsxs("p",{role:"status",children:["有 ",FX.unsavedCount(t.sessions)," 場紀錄尚未備份。清除瀏覽器資料會一併刪除紀錄，",E.jsx("a",{href:"#/history",children:"前往備份"}),"。"]}),G(!0),E.jsxs("details",{children:[E.jsx("summary",{children:"離線使用"}),E.jsx("p",{children:"到沒有網路的球場前，先在這裡下載視覺模型（約 9 至 17 MB，建議使用 Wi-Fi）。也可以把網站加入手機主畫面。"}),E.jsx("button",{disabled:D,onClick:()=>re(async()=>{await FX.fetchVision(J=>c("下載離線模型 "+J+" / 約 17 MB")),c("離線模型已下載完成。")}),children:"下載離線模型"})]}),E.jsxs("details",')
 
+// ---- 單人步法分析 ----
+edit('const fC=.075,zy=.55,', 'const FwSolo=FX.soloUI(ee,E,()=>new FB({name:"solo"})),fC=.075,zy=.55,')
+edit('[re,W]=ee.useState(!1)', '[re,W]=ee.useState(!1),[fwFull,fwSetFull]=ee.useState(!0)')
+// 遮罩 0% 就是完整畫面，沿用原本的固定遮罩流程
+edit('p.current=re?Z:null', 'p.current=re?Z:fwFull?0:null')
+edit('I!=="preview"||!re&&!J', 'I!=="preview"||!re&&!fwFull&&!J')
+edit('new MediaRecorder(et,Ke?{mimeType:Ke,videoBitsPerSecond:pC}:{videoBitsPerSecond:pC})', 'new MediaRecorder(et,{...Ke?{mimeType:Ke}:{},videoBitsPerSecond:p.current===0?4e6:pC})')
+edit('FX.partWriter({', 'FX.partWriter({full:fwKeep,')
+edit('const fwParts=', 'const fwKeep=p.current===0,fwParts=')
+edit('{sid:r,participant:e,source:t,startUs:an,blob:Ir', '{full:fwKeep,sid:r,participant:e,source:t,startUs:an,blob:Ir')
+edit('E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re',
+  'E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se||re,checked:fwFull&&!re,onChange:ke=>fwSetFull(ke.target.checked)})," 保留全身畫面 · 錄完可詳細分析步法。旁人也會入鏡，影片只存在這台裝置"]}),E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re')
+edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{clip:r,url:e,tasks:n,startUs:se,durationMs:_,onSave:f.solo}),E.jsxs("div",{className:"vr-grid",children:[')
+edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z})')
+edit('||i.stopped!==i.updated))throw', '||i.stopped!==i.updated)||!FX.validSolo(i.solo))throw')
+// 作廢趟次後舊結論不再成立，清掉重算
+edit('Q({...J,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})', 'Q({...J,solo:void 0,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})')
+edit('J.tasks.length>0&&E.jsx("section"', 'J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),J.tasks.length>0&&E.jsx("section"')
+
 // ---- 輸出 ----
-const extras = read('patch/extras.js'), extrasName = 'field-extras-' + hash(extras) + '.js'
+// 三個可讀檔合成一個模組，去掉彼此之間的 import
+const extras = ['extras', 'solo', 'solo-ui'].map(name => read('patch/' + name + '.js').replace(/^import .*\n/gm, '')).join('\n'), extrasName = 'field-extras-' + hash(extras) + '.js'
 js = 'import*as FX from"./' + extrasName + '";' + js
 const mainName = 'index-' + hash(js) + '.js'
 for (const file of readdirSync('assets')) if (/^(index|field-extras|pose\.worker)-.*\.js$/.test(file)) rmSync('assets/' + file)

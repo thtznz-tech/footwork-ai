@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
+import { adviceText, summarise, validSolo } from './solo.js'
+import { evaluate } from './solo-sim.mjs'
 
 const S = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
 const task = (id, cue, onset = null, arrival = null, returned = null) => ({ id, target: S[0], cue, onset, arrival, returned })
@@ -75,4 +77,21 @@ test('目標重點與快慢差', () => {
   assert.ok(FX.isFocus('到位穩定', 'arrival') && !FX.isFocus('到位穩定', 'outward'))
   assert.equal(FX.spread([{ a: 1 }, { a: null }, { a: 3 }], 'a'), 2)
   assert.equal(FX.spread([{ a: 1 }], 'a'), null)
+})
+
+test('模擬單人練習：能分辨主要問題，影像太差時拒絕判斷', () => {
+  const good = evaluate({}, { runs: 6, seed: 33 })
+  assert.ok(good.correct >= .85, JSON.stringify(good.table))
+  const poor = evaluate({ fps: 6 }, { runs: 2, seed: 33 })
+  assert.ok(Object.values(poor.table).every(row => row.fail === 2), JSON.stringify(poor.table))
+})
+
+test('分析結果可存檔再讀回，壞資料會被擋下', () => {
+  const trip = id => ({ id, ok: true, start: 900, recover: null, offBase: .1, crosses: 0 })
+  const result = JSON.parse(JSON.stringify(summarise([1, 2, 3, 4, 5, 6].map(trip))))
+  assert.equal(result.problem, 'start')
+  assert.ok(validSolo(result) && validSolo(undefined))
+  assert.match(adviceText(result), /啟動偏慢/)
+  assert.match(adviceText(summarise([trip(1)])), /不足 6 趟/)
+  for (const bad of [null, {}, { ...result, problem: 'toString' }, { ...result, trips: [{ id: 1, ok: true, flags: [{}] }] }]) assert.ok(!validSolo(bad))
 })

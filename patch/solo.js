@@ -1,0 +1,110 @@
+// 單人六點練習分析：由指令時間與下肢點位，找出每趟的時間與最需要改善的一件事。
+// 點位順序與網站相同：左右髖、膝、踝、跟、趾，各為 [x, y, 可見度]，x 與 y 是畫面比例。
+import { median } from './extras.js'
+
+// 標球場時依序點選的位置；座標為公尺，原點在球網中央。
+export const CORNERS = [
+  { name: '左邊單打邊線與前發球線的交點', metres: [-2.59, 1.98] },
+  { name: '右邊單打邊線與前發球線的交點', metres: [2.59, 1.98] },
+  { name: '右邊單打邊線與底線的交點', metres: [2.59, 6.7] },
+  { name: '左邊單打邊線與底線的交點', metres: [-2.59, 6.7] },
+]
+
+// 由四個球場角落（畫面比例 → 公尺）求地面轉換。
+export function courtMap(image, metres) {
+  const rows = image.flatMap(([x, y], i) => {
+    const [u, v] = metres[i]
+    return [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]
+  })
+  for (let c = 0; c < 8; c++) {
+    const pivot = rows.slice(c).reduce((best, row, i) => Math.abs(row[c]) > Math.abs(rows[best][c]) ? i + c : best, c)
+    ;[rows[c], rows[pivot]] = [rows[pivot], rows[c]]
+    if (Math.abs(rows[c][c]) < 1e-9) throw Error('四個角落無法構成球場，請重新點選。')
+    for (let r = 0; r < 8; r++) if (r !== c) {
+      const k = rows[r][c] / rows[c][c]
+      for (let j = c; j < 9; j++) rows[r][j] -= k * rows[c][j]
+    }
+  }
+  const h = rows.map((row, i) => row[8] / row[i])
+  return ([x, y]) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w] }
+}
+
+// 沒有標球場時，以腿長當單位（1 腿長約 0.85 公尺），前後移動會被透視壓縮。
+function legMap(frames, aspect) {
+  const leg = median(frames.map(({ points: p }) => Math.hypot((p[0][0] + p[1][0] - p[4][0] - p[5][0]) / 2 * aspect, (p[0][1] + p[1][1] - p[4][1] - p[5][1]) / 2)))
+  return ([x, y]) => [x * aspect / leg * .85, y / leg * .85]
+}
+
+// 模擬顯示有效點位低於每秒 9 格時會亂指錯誤，寧可不給建議。
+const MIN_FPS = 9
+
+export function analyseSolo(frames, cues, { map, aspect, endMs }) {
+  if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
+  const ground = map ?? legMap(frames, aspect)
+  const raw = frames.map(({ t, points: p }) => ({ t, at: ground([(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]), cross: p[4][0] > p[5][0] }))
+  // 前後各 100 ms 的中位數，去掉單格跳點
+  const path = raw.map(({ t, cross }, i) => {
+    const near = []
+    for (let j = i; j >= 0 && t - raw[j].t <= 100; j--) near.push(raw[j])
+    for (let j = i + 1; j < raw.length && raw[j].t - t <= 100; j++) near.push(raw[j])
+    return { t, x: median(near.map(n => n.at[0])), y: median(near.map(n => n.at[1])), cross }
+  })
+  const first = path.filter(p => Math.abs(p.t - cues[0]) < 300)
+  if (first.length < 2) throw Error('第一個指令前後沒有拍到雙腳。')
+  const base = [median(first.map(p => p.x)), median(first.map(p => p.y))]
+  const trips = cues.map((cue, i) => {
+    const end = cues[i + 1] ?? endMs, seen = path.filter(p => p.t >= cue && p.t < end)
+    if (seen.length < (end - cue) / 200) return { ok: false }
+    const from = seen.slice(0, 3), sx = median(from.map(p => p.x)), sy = median(from.map(p => p.y))
+    const moved = seen.map(p => Math.hypot(p.x - sx, p.y - sy)), home = seen.map(p => Math.hypot(p.x - base[0], p.y - base[1]))
+    const far = Math.max(...home), peak = home.indexOf(far)
+    if (far < .5) return { ok: false }
+    let go = moved.findIndex(d => d > .35)
+    while (go > 0 && moved[go - 1] > .12) go--
+    let arrive = home.findIndex(d => d > far - .25), leave = peak
+    if (arrive < go) arrive = go
+    while (leave < home.length - 1 && home[leave + 1] > far - .25) leave++
+    const back = home.findIndex((d, j) => j > leave && d < Math.max(.5, far * .25))
+    // 左右腳交叉維持兩格以上才算一次，避免左右腳瞬間標反
+    let crosses = 0
+    for (let j = 1; j < seen.length; j++) if (seen[j].cross && seen[j - 1].cross && !(seen[j - 2]?.cross)) crosses++
+    return {
+      ok: true, start: seen[go].t - cue, travel: seen[arrive].t - seen[go].t,
+      recover: back < 0 ? null : seen[back].t - seen[leave].t, offBase: median(home.slice(-3)), crosses,
+    }
+  })
+  return trips
+}
+
+// shortcut: 門檻只用模擬球員設定，累積真人單人練習影片後要重新校準。
+// 時間是「量到的值」：啟動會比真實晚約 0.18 秒，回位短約 0.47 秒，因為頭尾的慢速移動看不出來。
+export const LIMITS = { start: 780, recover: 760, offBase: .8, crosses: 2 }
+export const FLAG_NAMES = { start: '啟動偏慢', recover: '回位偏慢', offBase: '沒有回到基本位置', crosses: '腳步交叉偏多' }
+const ADVICE = {
+  start: '啟動偏慢：聽到指令後先做啟動步，再移動。',
+  recover: '回位偏慢：擊球動作做完立刻推回，不要停留。',
+  offBase: '沒有回到基本位置：先回位，再等下一個指令。',
+  crosses: '腳步容易交叉：練習一次交叉後就接跨步。',
+}
+
+// 一次只給一個重點：至少三成趟次超過門檻，取比例最高的；同分時取超過最多的。
+export function summarise(trips) {
+  const good = trips.filter(trip => trip.ok)
+  const rows = trips.map(trip => ({ id: trip.id, ok: trip.ok, flags: trip.ok ? Object.keys(LIMITS).filter(key => trip[key] !== null && trip[key] >= LIMITS[key]) : [] }))
+  const scores = Object.entries(LIMITS).map(([key, limit]) => {
+    const values = good.map(trip => trip[key]).filter(value => value !== null)
+    return { key, share: values.filter(value => value >= limit).length / Math.max(1, values.length), ratio: median(values) / limit }
+  }).filter(score => score.share >= .3).sort((a, b) => b.share - a.share || b.ratio - a.ratio)
+  return { problem: good.length >= 6 && scores.length ? scores[0].key : null, share: scores[0]?.share ?? 0, trips: rows }
+}
+
+export function adviceText({ problem, trips }) {
+  if (trips.filter(trip => trip.ok).length < 6) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內再錄一次。'
+  return problem ? ADVICE[problem] : '這次沒有明顯的節奏問題。'
+}
+
+// 匯入的備份也會經過這裡，格式不對就不能進到畫面。
+export function validSolo(solo) {
+  return solo === undefined || !!solo && (solo.problem === null || Object.hasOwn(LIMITS, solo.problem)) && Number.isFinite(solo.share) && Array.isArray(solo.trips)
+    && solo.trips.every(trip => trip && Number.isSafeInteger(trip.id) && typeof trip.ok === 'boolean' && Array.isArray(trip.flags) && trip.flags.every(flag => Object.hasOwn(LIMITS, flag)))
+}

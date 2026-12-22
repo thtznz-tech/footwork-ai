@@ -1,0 +1,147 @@
+// 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
+import { CORNERS, adviceText, analyseSolo, courtMap, FLAG_NAMES, summarise } from './solo.js'
+
+const STEP_MS = 66, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
+// shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
+const MAX_TRIPS = 12
+
+function once(target, good, act) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => done(reject, Error('影片讀取逾時。')), 15_000)
+    const ok = () => done(resolve), bad = () => done(reject, Error('影片無法解碼。'))
+    const done = (end, value) => { clearTimeout(timer); target.removeEventListener(good, ok); target.removeEventListener('error', bad); end(value) }
+    target.addEventListener(good, ok)
+    target.addEventListener('error', bad)
+    act()
+  })
+}
+
+async function openVideo(url) {
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+  await once(video, 'loadeddata', () => { video.src = url })
+  return video
+}
+
+function closeVideo(video) {
+  video.removeAttribute('src')
+  video.load()
+}
+
+// 依影片時間逐格送進追蹤程式，與播放速度和手機快慢無關。
+async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
+  const worker = makeWorker()
+  const reply = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('模型沒有回應，請確認網路後重試。')), WAIT_MS)
+    worker.onmessage = ({ data }) => { clearTimeout(timer); data.error ? reject(Error(data.error)) : resolve(data) }
+    worker.onerror = event => { clearTimeout(timer); reject(Error(event.message || '無法啟動追蹤程式')) }
+  })
+  try {
+    await reply()
+    const scale = Math.min(1, LONG_SIDE / Math.max(video.videoWidth, video.videoHeight)), canvas = document.createElement('canvas')
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
+    const context = canvas.getContext('2d'), frames = []
+    for (let t = fromMs; t < toMs; t += STEP_MS) {
+      if (stopped()) return
+      if (t) await once(video, 'seeked', () => { video.currentTime = t / 1000 })
+      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      const image = await createImageBitmap(canvas), next = reply()
+      worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])
+      const { points } = await next
+      if (points) frames.push({ t, points })
+      onProgress(Math.round((t - fromMs) / (toMs - fromMs) * 100))
+    }
+    return frames
+  } finally { worker.terminate() }
+}
+
+export function soloUI(React, { jsx, jsxs }, makeWorker) {
+  function Result({ result }) {
+    const flagged = result.trips.filter(trip => trip.flags.length)
+    return jsxs('section', { children: [
+      jsx('h2', { children: '最需要改善的一件事' }),
+      jsx('p', { style: { color: 'var(--lime)', fontSize: '1.1rem' }, children: adviceText(result) }),
+      result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
+      flagged.length > 0 && jsxs('details', { children: [
+        jsx('summary', { children: '建議回看的趟次' }),
+        flagged.map(trip => jsxs('div', { className: 'item', children: ['第 ' + trip.id + ' 趟', jsx('small', { children: trip.flags.map(flag => FLAG_NAMES[flag]).join('、') })] }, trip.id)),
+      ] }),
+      jsx('small', { children: '試用功能。判斷標準來自模擬球員，尚未用真人影片校準，請回看影片確認。' }),
+    ] })
+  }
+
+  function Panel({ clip, url, tasks, startUs, durationMs, onSave }) {
+    const [state, setState] = React.useState(''), [busy, setBusy] = React.useState(false), [corners, setCorners] = React.useState(null)
+    const run = React.useRef(0), picture = React.useRef(null)
+    React.useEffect(() => () => { run.current++ }, [])
+    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? durationMs
+
+    async function mark() {
+      let video
+      try {
+        video = await openVideo(url)
+        const canvas = picture.current
+        canvas.width = video.videoWidth
+        canvas.height = video.videoHeight
+        canvas.getContext('2d').drawImage(video, 0, 0)
+        setCorners([])
+        setState('')
+      } catch (error) { setState('無法顯示畫面 · ' + error.message) } finally { if (video) closeVideo(video) }
+    }
+    function tap(event) {
+      if (!corners || corners.length === 4) return
+      const box = event.currentTarget.getBoundingClientRect(), at = [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height]
+      const context = event.currentTarget.getContext('2d'), { width, height } = event.currentTarget
+      context.fillStyle = '#ccff76'
+      context.beginPath()
+      context.arc(at[0] * width, at[1] * height, width / 90, 0, 7)
+      context.fill()
+      setCorners([...corners, at])
+    }
+    async function start() {
+      const id = ++run.current, stopped = () => id !== run.current
+      let video
+      setBusy(true)
+      setState('準備影片…')
+      try {
+        const map = corners?.length === 4 ? courtMap(corners, CORNERS.map(corner => corner.metres)) : undefined
+        const cues = trips.map(trip => trip.cue), fromMs = Math.max(0, cues[0] - 500), live = clip.frames.filter(frame => frame.t >= cues[0] && frame.t < endMs)
+        video = await openVideo(url)
+        let frames = clip.frames.filter(frame => frame.t < endMs)
+        if (clip.full && live.length / (endMs - cues[0]) * 1000 < ENOUGH_FPS)
+          frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
+        if (stopped()) return
+        const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs })
+        await onSave(summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void)))
+        setState('分析完成，結果在影片上方。')
+      } catch (error) {
+        if (!stopped()) setState('無法分析 · ' + error.message)
+      } finally {
+        if (video) closeVideo(video)
+        if (!stopped()) setBusy(false)
+      }
+    }
+    function cancel() { run.current++; setBusy(false); setState('已取消分析。') }
+
+    if (!tasks.length) return null
+    const picking = corners && corners.length < 4
+    return jsxs('div', { children: [
+      jsx('h3', { children: '單人步法分析' }),
+      jsx('p', { children: startUs === null ? '缺少對時，無法分析。' : trips.length < 6 ? '影片中的指令只有 ' + trips.length + ' 趟，至少要 6 趟。' : '找出這場最需要改善的一件事' + (all.length > MAX_TRIPS ? '，只分析前 ' + MAX_TRIPS + ' 趟' : '') + '。分析可能需要幾分鐘。建議每 4 秒以上出一題，手機架在底線後方。' }),
+      jsx('canvas', { ref: picture, hidden: !corners, onClick: tap, style: { width: '100%', maxWidth: 710, cursor: picking ? 'crosshair' : 'default' } }),
+      picking && jsxs('p', { role: 'status', children: ['請點 ', corners.length + 1, '/4：', CORNERS[corners.length].name] }),
+      jsxs('div', { className: 'vr-row', children: [
+        busy ? jsx('button', { onClick: cancel, children: '取消分析' })
+          : jsx('button', { className: 'primary', style: { width: 'auto' }, disabled: trips.length < 6 || !!picking, onClick: start, children: '分析步法' }),
+        jsx('button', { disabled: busy, onClick: mark, children: corners ? '重新標球場' : '標球場四角（選用，較準）' }),
+        picking && jsx('button', { onClick: () => setCorners(null), children: '不標了' }),
+      ] }),
+      state && jsx('p', { role: 'status', children: state }),
+    ] })
+  }
+  return { Panel, Result }
+}

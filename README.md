@@ -9,6 +9,7 @@
 | `patch/extras.js` | 新增邏輯：防連點、復原、壞紀錄隔離、錄影暫存、模型下載、時間建議 |
 | `patch/worker-search.js` | 單人追蹤：整張畫面找不到球員時放大搜尋 |
 | `patch/sw.js` | 離線快取 |
+| `patch/solo.js`、`patch/solo-ui.js` | 單人六點練習分析與複核頁介面；`patch/solo-sim.mjs` 是驗證用的虛擬球員 |
 | `patch/apply.mjs` | 把以上內容套用到 `685ff49` 的打包檔並重新產生網站 |
 
 ```
