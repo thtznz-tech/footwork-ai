@@ -326,6 +326,12 @@ function legMap(frames, aspect) {
   return ([x, y]) => [x * aspect / leg * .85, y / leg * .85]
 }
 
+// 最後一趟只看到平常的出題間隔為止，之後走回去按停止不算步法。
+export function lastTripEnd(cues, durationMs) {
+  const gaps = cues.slice(1).map((cue, i) => cue - cues[i])
+  return gaps.length ? Math.min(durationMs, cues.at(-1) + median(gaps)) : durationMs
+}
+
 // 模擬顯示有效點位低於每秒 9 格時會亂指錯誤，寧可不給建議。
 const MIN_FPS = 9
 
@@ -398,8 +404,10 @@ export function summarise(trips) {
   return { problem: good.length >= 6 && scores.length ? scores[0].key : null, share: scores[0]?.share ?? 0, trips: rows }
 }
 
+export const enoughTrips = ({ trips }) => trips.filter(trip => trip.ok).length >= 6
+
 export function adviceText({ problem, trips }) {
-  if (trips.filter(trip => trip.ok).length < 6) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內再錄一次。'
+  if (!enoughTrips({ trips })) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內再錄一次。'
   return problem ? ADVICE[problem] : '這次沒有明顯的節奏問題。'
 }
 
@@ -447,11 +455,11 @@ function closeVideo(video) {
 }
 
 // 逐一交出約每 STEP_MS 一格的畫面，回傳影片毫秒。往前播放比每格跳轉快；瀏覽器不支援或擋下播放時才跳轉。
-async function* framesOf(video, fromMs, toMs) {
-  let t = fromMs
+export async function* framesOf(video, fromMs, toMs) {
+  let t = fromMs, late = 0
   await seek(video, t)
   yield t
-  while (video.requestVideoFrameCallback && t + STEP_MS < toMs) {
+  while (video.requestVideoFrameCallback && late < 3 && t + STEP_MS < toMs) {
     const at = await new Promise(resolve => {
       const timer = setTimeout(() => resolve(null), 3000)
       const look = (_, { mediaTime }) => {
@@ -463,8 +471,16 @@ async function* framesOf(video, fromMs, toMs) {
       video.requestVideoFrameCallback(look)
       video.play().catch(() => { clearTimeout(timer); resolve(null) })
     })
-    if (at === null || at - t > STEP_MS * 4) break
-    t = at
+    if (at === null) break
+    // 手機忙不過來時播放會跳格；回頭補上該有的那一格，連續三次就改用跳轉
+    if (at - t > STEP_MS * 1.6) {
+      late++
+      t += STEP_MS
+      await seek(video, t)
+    } else {
+      late = 0
+      t = at
+    }
     yield t
   }
   video.pause()
@@ -505,7 +521,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
   function Result({ result }) {
     const flagged = result.trips.filter(trip => trip.flags.length)
     return jsxs('section', { children: [
-      jsx('h2', { children: '最需要改善的一件事' }),
+      jsx('h2', { children: enoughTrips(result) ? '最需要改善的一件事' : '這次無法判斷' }),
       jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
       flagged.length > 0 && jsxs('details', { children: [
@@ -521,7 +537,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const run = React.useRef(0), picture = React.useRef(null)
     React.useEffect(() => () => { run.current++ }, [])
     const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
-    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? durationMs
+    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
     async function mark() {
       let video
@@ -591,6 +607,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
   return { Panel, Result }
 }
 
+
 // 匯入 ESP32 接收器的腳步紀錄，用「同一隻腳連踏三下」和影片對時，再依指令切成每一趟。
 const FEET = ['LEFT', 'RIGHT'], MAX_STEPS = 4000
 
@@ -615,8 +632,9 @@ export function thirdStomp(steps) {
 // trips：{ id, cue }，cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
 export function sensorSummary(steps, offset, trips, endMs) {
   const at = steps.map(({ t, foot }) => ({ t: t + offset, foot }))
+  const lastEnd = lastTripEnd(trips.map(trip => trip.cue), endMs)
   return { trips: trips.map(({ id, cue }, i) => {
-    const own = at.filter(step => step.t >= cue && step.t < (trips[i + 1]?.cue ?? endMs))
+    const own = at.filter(step => step.t >= cue && step.t < (trips[i + 1]?.cue ?? lastEnd))
     // 每秒最多幾步：任一秒內的最大步數
     const fastest = Math.max(0, ...own.map(from => own.filter(step => step.t >= from.t && step.t < from.t + 1000).length))
     return { id, first: own.length ? Math.round(own[0].t - cue) : null, left: own.filter(step => step.foot === 'LEFT').length, right: own.filter(step => step.foot === 'RIGHT').length, fastest }

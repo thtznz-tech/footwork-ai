@@ -1,7 +1,7 @@
 // 由 patch/apply.mjs 填入檔名後輸出成 /sw.js
-const SHELL = 'footwork-shell-9ea528d1'
+const SHELL = 'footwork-shell-eaad18ca'
 const VISION = 'footwork-vision-v1'
-const FILES = ["./","./manifest.webmanifest","./icon-192.png","./assets/field-extras-66407160.js","./assets/index-09ac7a24.css","./assets/index-3cc367b5.js","./assets/pose.worker-87618f3d.js"]
+const FILES = ["./","./manifest.webmanifest","./icon-192.png","./assets/field-extras-d24a8511.js","./assets/index-09ac7a24.css","./assets/index-31fa90c7.js","./assets/pose.worker-87618f3d.js"]
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()))

@@ -1,6 +1,6 @@
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
 import { keepAwake } from './extras.js'
-import { CORNERS, adviceText, analyseSolo, courtMap, FLAG_NAMES, summarise } from './solo.js'
+import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, lastTripEnd, summarise } from './solo.js'
 
 const STEP_MS = 83, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
 // shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
@@ -38,11 +38,11 @@ function closeVideo(video) {
 }
 
 // 逐一交出約每 STEP_MS 一格的畫面，回傳影片毫秒。往前播放比每格跳轉快；瀏覽器不支援或擋下播放時才跳轉。
-async function* framesOf(video, fromMs, toMs) {
-  let t = fromMs
+export async function* framesOf(video, fromMs, toMs) {
+  let t = fromMs, late = 0
   await seek(video, t)
   yield t
-  while (video.requestVideoFrameCallback && t + STEP_MS < toMs) {
+  while (video.requestVideoFrameCallback && late < 3 && t + STEP_MS < toMs) {
     const at = await new Promise(resolve => {
       const timer = setTimeout(() => resolve(null), 3000)
       const look = (_, { mediaTime }) => {
@@ -54,8 +54,16 @@ async function* framesOf(video, fromMs, toMs) {
       video.requestVideoFrameCallback(look)
       video.play().catch(() => { clearTimeout(timer); resolve(null) })
     })
-    if (at === null || at - t > STEP_MS * 4) break
-    t = at
+    if (at === null) break
+    // 手機忙不過來時播放會跳格；回頭補上該有的那一格，連續三次就改用跳轉
+    if (at - t > STEP_MS * 1.6) {
+      late++
+      t += STEP_MS
+      await seek(video, t)
+    } else {
+      late = 0
+      t = at
+    }
     yield t
   }
   video.pause()
@@ -96,7 +104,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
   function Result({ result }) {
     const flagged = result.trips.filter(trip => trip.flags.length)
     return jsxs('section', { children: [
-      jsx('h2', { children: '最需要改善的一件事' }),
+      jsx('h2', { children: enoughTrips(result) ? '最需要改善的一件事' : '這次無法判斷' }),
       jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
       flagged.length > 0 && jsxs('details', { children: [
@@ -112,7 +120,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const run = React.useRef(0), picture = React.useRef(null)
     React.useEffect(() => () => { run.current++ }, [])
     const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
-    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? durationMs
+    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
     async function mark() {
       let video

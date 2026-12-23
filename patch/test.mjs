@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
-import { adviceText, analyseSolo, feetCrossed, summarise, validSolo } from './solo.js'
+import { adviceText, analyseSolo, feetCrossed, lastTripEnd, summarise, validSolo } from './solo.js'
 import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
+import { framesOf } from './solo-ui.js'
 import { evaluate } from './solo-sim.mjs'
 
 const S = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
@@ -145,4 +146,29 @@ test('有一趟沒有移動時只略過那一趟', () => {
   const frames = Array.from({ length: 180 }, (_, i) => ({ t: i * 66, points: body(.4 + .25 * Math.min(1, Math.max(0, (i - 20) / 15))) }))
   const trips = analyseSolo(frames, [0, 4000, 8000], { aspect: 16 / 9, endMs: 11900 })
   assert.deepEqual(trips.map(trip => trip.ok), [true, false, false])
+})
+
+test('最後一趟不包含走回去按停止的時間', () => {
+  assert.equal(lastTripEnd([1000, 5000, 9000], 60000), 13000)
+  assert.equal(lastTripEnd([1000, 5000], 7000), 7000)
+  assert.equal(lastTripEnd([1000], 7000), 7000)
+})
+
+test('逐格讀影片：播放跳格時會補回，不留下大空隙', async () => {
+  // 假影片：每次播放前進 stride 毫秒；stride 太大代表手機忙不過來
+  const fake = stride => {
+    const video = new EventTarget()
+    let now = 0, look
+    return Object.defineProperties(video, Object.getOwnPropertyDescriptors({
+      requestVideoFrameCallback: f => { look = f }, pause() {},
+      play: async () => { setImmediate(() => { now += stride; look(0, { mediaTime: now / 1000 }) }) },
+      set currentTime(s) { now = s * 1000; setImmediate(() => video.dispatchEvent(new Event('seeked'))) },
+    }))
+  }
+  for (const stride of [83, 400]) {
+    const at = []
+    for await (const t of framesOf(fake(stride), 500, 4000)) at.push(t)
+    const gaps = at.slice(1).map((t, i) => t - at[i])
+    assert.ok(at[0] === 500 && at.at(-1) > 3800 && Math.max(...gaps) <= 83 * 1.6 && Math.min(...gaps) > 0, stride + ' ' + at.length)
+  }
 })

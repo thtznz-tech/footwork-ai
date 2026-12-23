@@ -35,6 +35,12 @@ function legMap(frames, aspect) {
   return ([x, y]) => [x * aspect / leg * .85, y / leg * .85]
 }
 
+// 最後一趟只看到平常的出題間隔為止，之後走回去按停止不算步法。
+export function lastTripEnd(cues, durationMs) {
+  const gaps = cues.slice(1).map((cue, i) => cue - cues[i])
+  return gaps.length ? Math.min(durationMs, cues.at(-1) + median(gaps)) : durationMs
+}
+
 // 模擬顯示有效點位低於每秒 9 格時會亂指錯誤，寧可不給建議。
 const MIN_FPS = 9
 
@@ -107,8 +113,10 @@ export function summarise(trips) {
   return { problem: good.length >= 6 && scores.length ? scores[0].key : null, share: scores[0]?.share ?? 0, trips: rows }
 }
 
+export const enoughTrips = ({ trips }) => trips.filter(trip => trip.ok).length >= 6
+
 export function adviceText({ problem, trips }) {
-  if (trips.filter(trip => trip.ok).length < 6) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內再錄一次。'
+  if (!enoughTrips({ trips })) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內再錄一次。'
   return problem ? ADVICE[problem] : '這次沒有明顯的節奏問題。'
 }
 
