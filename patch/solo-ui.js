@@ -38,6 +38,7 @@ function closeVideo(video) {
 }
 
 // 逐一交出約每 STEP_MS 一格的畫面，回傳影片毫秒。往前播放比每格跳轉快；瀏覽器不支援或擋下播放時才跳轉。
+const EMPTY_MS = 30_000
 export async function* framesOf(video, fromMs, toMs) {
   let t = fromMs, late = 0
   await seek(video, t)
@@ -94,6 +95,7 @@ async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
       worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])
       const { points } = await next
       if (points) frames.push({ t, points })
+      if (!frames.length && t - fromMs > EMPTY_MS) throw Error('影片前 30 秒都找不到人，請調整手機位置再錄一次。')
       onProgress(Math.round((t - fromMs) / (toMs - fromMs) * 100))
     }
     return frames

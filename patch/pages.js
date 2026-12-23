@@ -15,6 +15,7 @@ function ce() {
         !free && E.jsxs("label", { className: "field-voice", children: [E.jsx("input", { type: "checkbox", checked: g, onChange: J => p(J.target.checked) }), "語音播報方向"] }),
         E.jsx("button", { disabled: D || !i, className: "primary start", onClick: () => re(Z), children: "開始訓練" }),
         E.jsx("p", { children: free ? "開啟相機記錄自己的步法，結束後慢放複核。" : fwAuto ? "一個人就能練。手機橫放，架在球網另一側、離地 1.2 公尺以上，面向自己。一組 12 題，出完會自動停止並開始分析。" : "同伴按鍵記錄啟動、到位和回位，結束後可用影片校正。" }),
+        E.jsxs("p", { children: ["現在是 ", E.jsx("b", { children: t.player }), " 在練。換人時請先按右上角切換，才不會拿別人的速度來比。"] }),
       ] }),
     ] }),
     waiting >= 5 && E.jsxs("p", { role: "status", children: ["有 ", waiting, " 場紀錄尚未備份。清除瀏覽器資料會一併刪除紀錄，", E.jsx("a", { href: "#/history", children: "前往備份" }), "。"] }),
