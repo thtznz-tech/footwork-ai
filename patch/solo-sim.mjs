@@ -16,7 +16,7 @@ function camera({ x = .4, y = 12, z = 2.6, fov = 65, aspect = 16 / 9 }) {
 }
 const ease = u => { u = Math.min(1, Math.max(0, u)); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 
-function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0, slower = 0, tired = 0 } = {}) {
+function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0, slower = 0, tired = 0, passer = 0 } = {}) {
   const R = random(seed), cam = camera(view), aspect = 16 / 9, skill = R.u(.9, 1.12)
   const cues = Array.from({ length: tripN }, (_, i) => 1000 + i * gap), truth = [], legs = []
   let here = [BASE[0] + late, BASE[1] + late], order = []
@@ -49,9 +49,13 @@ function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tr
   }
   const endMs = cues.at(-1) + gap, frames = []
   let hidden = 0
+  // 有人從手機和球員中間走過，追蹤程式改追那個人一陣子
+  const near = (view.y ?? 12) < 0 ? -.8 : 8.6, walks = Array.from({ length: passer }, () => { const from = R.u(cues[0], endMs - 2500); return { from, to: from + R.u(1000, 2500), way: R.u() < .5 ? -1 : 1 } })
   for (let t = 0; t < endMs; t += 1000 / fps) {
     if (hidden > t || R.u() < drop) { if (R.u() < .08) hidden = t + R.u(100, 350); continue }
-    const h = at(t), L = foot(t, -1), Q = foot(t, 1), low = .9 - .2 * Math.min(1, Math.hypot(h[0] - BASE[0], h[1] - BASE[1]) / 2)
+    const walk = walks.find(w => t >= w.from && t < w.to), wx = walk && walk.way * (-1.6 + (t - walk.from) / 1000 * 1.3)
+    const h = walk ? [wx, near] : at(t), swing = walk ? .3 * Math.sin(t / 180) : 0
+    const L = walk ? [wx - swing, near, .08] : foot(t, -1), Q = walk ? [wx + swing, near, .08] : foot(t, 1), low = .9 - .2 * Math.min(1, Math.hypot(h[0] - BASE[0], h[1] - BASE[1]) / 2)
     const world = [[h[0] - .12, h[1], low], [h[0] + .12, h[1], low], ...[L, Q].map((p, i) => [(p[0] + h[0] + (i ? .12 : -.12)) / 2, (p[1] + h[1]) / 2 - .12, low / 2]), L, Q, L, Q, L, Q]
     let points = world.map(cam)
     const leg = Math.abs(points[0][1] - points[4][1])

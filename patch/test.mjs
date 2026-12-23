@@ -220,3 +220,8 @@ test('Wi-Fi 沒有網路時，3 秒後改用離線版', async t => {
   world.caches.match = async () => undefined
   assert.equal(await settle(openPage('/')), 'fresh')
 })
+
+test('旁人走過鏡頭前，不會冤枉正常的球員', () => {
+  const { table } = evaluate({ view: { x: .3, y: -3, z: 1.2 }, passer: 3 }, { calibrated: false, runs: 8 })
+  assert.equal(table.none.none, 8)
+})
