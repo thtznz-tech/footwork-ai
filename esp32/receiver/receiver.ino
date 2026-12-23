@@ -10,9 +10,11 @@ const char* WIFI_NAME = "Footwork-ESP32";
 const char* WIFI_PASSWORD = "footwork2026";  // 至少 8 個字，請自行更換
 
 constexpr int MAX_STEPS = 4000, WAVE = 1200;  // 波形保留最近 6 秒
-struct Arrived { Packet packet; uint32_t atUs; };
+struct Arrived { Packet packet; uint32_t atUs; uint8_t mac[6]; };
 struct Foot {
   bool seen, sensorOk;
+  uint8_t mac[6];
+  uint32_t clashMs;                     // 上次收到「另一片也說自己是這隻腳」的時間
   uint32_t lastMs, nextSeq, packets, lost, steps, clippedMs;
   int32_t offset, bestNow, bestBefore;  // 腳的時鐘 + offset = 接收器時鐘
   uint32_t bucketMs, recent[16];        // 最近落地（接收器時鐘，微秒）
@@ -30,17 +32,18 @@ bool recording = false, full = false;
 uint32_t startUs = 0, stopUs = 0;
 
 // 在 Wi-Fi 工作中執行，只檢查和排隊，其他都交給 loop()
-void queuePacket(const uint8_t* bytes, int length) {
+void queuePacket(const uint8_t* mac, const uint8_t* bytes, int length) {
   if (length != sizeof(Packet)) return;
   Arrived item;
   item.atUs = micros();
+  memcpy(item.mac, mac, 6);
   memcpy(&item.packet, bytes, sizeof(Packet));
   if (item.packet.magic == MAGIC && item.packet.group == GROUP && item.packet.foot < 2) xQueueSend(inbox, &item, 0);
 }
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-void onReceive(const esp_now_recv_info_t*, const uint8_t* bytes, int length) { queuePacket(bytes, length); }
+void onReceive(const esp_now_recv_info_t* info, const uint8_t* bytes, int length) { queuePacket(info->src_addr, bytes, length); }
 #else
-void onReceive(const uint8_t*, const uint8_t* bytes, int length) { queuePacket(bytes, length); }
+void onReceive(const uint8_t* mac, const uint8_t* bytes, int length) { queuePacket(mac, bytes, length); }
 #endif
 
 // 傳送延遲只會讓封包變晚，所以取 10 到 20 秒內「最早到」的差值當作兩邊時鐘的差。
@@ -65,6 +68,9 @@ void handlePacket(const Arrived& item) {
   const Packet& p = item.packet;
   Foot& foot = feet[p.foot];
   const uint32_t nowMs = millis();
+  // 兩片都燒成同一隻腳：只收先來的那片，並在網頁提醒
+  if (foot.seen && nowMs - foot.lastMs < 1000 && memcmp(foot.mac, item.mac, 6) != 0) { foot.clashMs = nowMs; return; }
+  memcpy(foot.mac, item.mac, 6);
   // 斷線很久或板子重開機：重新對時，舊的步數不補
   const bool fresh = !foot.seen || nowMs - foot.lastMs > 3000 || p.seq < foot.nextSeq || p.steps < foot.steps;
   if (fresh) foot.steps = p.steps;
@@ -97,7 +103,7 @@ void drainInbox() {
 uint32_t recordedMs() { return ((recording ? micros() : stopUs) - startUs) / 1000; }
 
 void sendState() {
-  char text[420];
+  char text[460];
   int used = snprintf(text, sizeof(text), "{\"recording\":%s,\"full\":%s,\"ms\":%lu,\"steps\":%d,\"feet\":[", recording ? "true" : "false", full ? "true" : "false", (unsigned long)recordedMs(), stepCount);
   for (int f = 0; f < 2; f++) {
     const Foot& foot = feet[f];
@@ -106,8 +112,8 @@ void sendState() {
     for (int i = 0; i < stepCount; i++) saved += (steps[i] & 1) == (uint32_t)f;
     const bool online = foot.seen && millis() - foot.lastMs < 1000;
     const uint32_t all = foot.packets + foot.lost;
-    used += snprintf(text + used, sizeof(text) - used, "%s{\"online\":%s,\"sensor\":%s,\"steps\":%d,\"perSecond\":%.1f,\"lost\":%d,\"clipped\":%s}", f ? "," : "", online ? "true" : "false",
-                     foot.sensorOk ? "true" : "false", saved, fast / 2.0, all ? (int)(foot.lost * 100ULL / all) : 0, foot.clippedMs && millis() - foot.clippedMs < 3000 ? "true" : "false");
+    used += snprintf(text + used, sizeof(text) - used, "%s{\"online\":%s,\"sensor\":%s,\"steps\":%d,\"perSecond\":%.1f,\"lost\":%d,\"clipped\":%s,\"clash\":%s}", f ? "," : "", online ? "true" : "false",
+                     foot.sensorOk ? "true" : "false", saved, fast / 2.0, all ? (int)(foot.lost * 100ULL / all) : 0, foot.clippedMs && millis() - foot.clippedMs < 3000 ? "true" : "false", foot.clashMs && millis() - foot.clashMs < 3000 ? "true" : "false");
   }
   snprintf(text + used, sizeof(text) - used, "]}");
   server.send(200, "application/json", text);

@@ -156,6 +156,8 @@ edit('function nz({', 'function nz({facing:fwFacing,onSeen:fwOnSeen,over:fwOver,
 // 出題時看不到預覽，所以把「有沒有拍到腳」告訴外面；斷兩秒以上才算沒拍到
 edit('[J,ae]=ee.useState(!1),se=[', '[J,ae]=ee.useState(!1),fwWatch=ee.useEffect(()=>{if(J){fwOnSeen(!0);return}const ke=setTimeout(()=>fwOnSeen(!1),2e3);return()=>clearTimeout(ke)},[J]),fwEnd=ee.useEffect(()=>{fwOver&&xe()},[fwOver]),se=[')
 edit('ee.useState("environment")', 'ee.useState(fwFacing)')
+// 自動出題的場次可以直接接下一組
+edit('children:"完成複核，看報告"})', 'children:"完成複核，看報告"}),J.auto&&E.jsx("div",{className:"row",children:E.jsx("button",{disabled:D,onClick:()=>re(Z),children:"再練一組"})})')
 // 單人練習沒有人工計時，不要顯示一整張空表
 edit('t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a', 't.length&&r.auto&&t.every(p=>p.reaction===null)?E.jsxs("p",{children:["這場由系統自動出題，沒有人工計時。",r.solo?"步法結果在最上面。":"往下到「影片」按「分析步法」，就能看到結果。"]}):t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a')
 const css = read('patch/theme.css')

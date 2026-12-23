@@ -35,7 +35,7 @@ struct FakeWire {
   int requestFrom(uint8_t, uint8_t n) { in.clear(); if (n == 1) { in.push_back(0x68); return 1; } int16_t v[6]; fakeImu(v); int16_t all[7] = {v[0], v[1], v[2], 0, v[3], v[4], v[5]}; for (int16_t x : all) { in.push_back((uint16_t)x >> 8); in.push_back(x & 255); } return n; }
   uint8_t read() { const uint8_t v = in.front(); in.pop_front(); return v; }
 }; inline FakeWire Wire;
-constexpr int ESP_OK = 0; struct esp_now_recv_info_t {}; struct esp_now_peer_info_t { uint8_t peer_addr[6]; int channel, ifidx; };
+constexpr int ESP_OK = 0; struct esp_now_recv_info_t { uint8_t* src_addr; }; struct esp_now_peer_info_t { uint8_t peer_addr[6]; int channel, ifidx; };
 using Recv = void (*)(const esp_now_recv_info_t*, const uint8_t*, int); extern Recv fakeRecv; extern std::function<void(const uint8_t*, int)> fakeSend;
 inline int esp_now_init() { return 0; } inline int esp_now_add_peer(const esp_now_peer_info_t*) { return 0; }
 inline int esp_now_register_recv_cb(Recv r) { fakeRecv = r; return 0; } inline int esp_now_send(const uint8_t*, const uint8_t* d, size_t n) { fakeSend(d, (int)n); return 0; }
