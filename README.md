@@ -21,6 +21,10 @@ node --test patch/test.mjs   # 測試
 python -m http.server 8766   # 本機預覽
 ```
 
+## 合併前先在手機上試
+
+這個分支可以用 https://raw.githack.com/thtznz-tech/footwork-ai/fix/field-reliability/index.html 打開（按 Open the page）。需要有網路，沒有離線功能。網域和其他人的專案共用，只拿來測試，紀錄請記得下載。
+
 ## 單人練習怎麼架手機
 
 - 橫放在球網另一側 2 到 5 公尺，離地 1.2 公尺以上，螢幕和前鏡頭面向自己。模擬中放在 0.6 公尺高時，正確率由 97% 掉到 59%。

@@ -8,7 +8,7 @@
 右腳 ESP32 ─┘
 ```
 
-> 目前只用模擬波形和假硬體測過，**還沒有燒進真的板子，也沒有用 ESP32 套件編譯過**。
+> 已用官方套件 esp32 4.0.0 編譯過一般 ESP32 和 S3，行為只用模擬波形和假硬體測過，**還沒有燒進真的板子**。
 
 ## 明天先確認
 
@@ -37,12 +37,14 @@
 
 ## 燒錄
 
-1. Arduino IDE 的「開發板管理員」安裝 **esp32（Espressif Systems）**。
+1. Arduino IDE 的「開發板管理員」安裝 **esp32（Espressif Systems）**。要下載約 3 GB，請先在家裝好。
 2. 開 `foot/foot.ino`，`FOOT` 設 `0`，燒進左腳那片。
 3. `FOOT` 改成 `1`，燒進右腳那片。
 4. 開 `receiver/receiver.ino`，燒進接收器。Wi-Fi 密碼在檔案最上面，請自己換掉。
 
 不需要另外安裝函式庫。
+
+C3 出現 `bits/c++config.h: No such file or directory` 時，是套件裝在太深的資料夾，超過 Windows 的路徑長度上限，不是程式錯誤。
 
 ## iPhone 怎麼用
 
