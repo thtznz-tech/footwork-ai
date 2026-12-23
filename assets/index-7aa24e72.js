@@ -113,7 +113,7 @@ function de(J) {
       !free && E.jsx(xm, { selected: ae == null ? void 0 : ae.target }),
       E.jsxs("div", { children: [
         E.jsxs("div", { className: "court-foot", children: [E.jsx("span", { children: free ? J.participant : "第 " + J.tasks.length + " 趟" }), !free && !!fwAuto && fwRun && E.jsx("strong", { children: !_ ? "沒有錄影" : fwSeen ? "錄影中，有拍到腳" : "錄影中，沒拍到腳" }), E.jsx(kz, { started: J.started })] }),
-        !free && (fwAuto ? E.jsx("button", { className: "primary field-action", "aria-pressed": fwRun, onClick: toggle, children: fwRun ? "暫停出題" : _ ? "開始出題（一組 12 題）" : "不錄影，直接出題" })
+        !free && (fwAuto ? E.jsx("button", { className: (_ || fwRun ? "primary " : "") + "field-action", "aria-pressed": fwRun, onClick: toggle, children: fwRun ? "暫停出題" : _ ? "開始出題（一組 12 題）" : "不錄影，直接出題" })
           : E.jsx("button", { className: "primary field-action", disabled: D, onClick: () => re(() => K(J)), children: se ? "出下一題" : bz[SC(ae)] })),
         E.jsxs("div", { className: "row", children: [
           !free && E.jsx("button", { disabled: D || !J.tasks.length, onClick: () => re(undo), children: "復原上一步" }),
