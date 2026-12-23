@@ -55,4 +55,12 @@ int main() {
   need(hub::feet[0].steps < 100 && hub::server.get("/state").find("\"clash\":true") != std::string::npos, "兩片都設成左腳時會警告，且不混在一起");
   need(json.back() == '}' && state.back() == '}', "JSON 完整"); need(std::count(csv.begin(), csv.end(), '\n') == 2401, "波形 CSV 有兩腳各 1200 筆");
   need(csv.find(",1\n") != std::string::npos, "波形有標出落地");
+  // 忘記停止：30 分鐘自動停，紀錄保留
+  hub::server.get("/start"); fakeUs += 1799000000; hub::loop(); need(hub::recording, "30 分鐘內持續記錄");
+  fakeUs += 2000000; hub::loop(); fakeUs += 2000000000;
+  const std::string late = hub::server.get("/state"); need(late.find("\"recording\":false,\"full\":true,\"ms\":1801000") != std::string::npos, "忘記停止時 30 分鐘自動停，並顯示已滿");
+  // 感測器瞬間斷電：讀得到但全是 0，要報錯；恢復後要自己接回來
+  auto good = fakeImu; active = 0; clockSkew = skew[0]; left::nextUs = micros(); fakeImu = [](int16_t* v) { for (int i = 0; i < 6; i++) v[i] = 0; };
+  for (int i = 0; i < 400; i++) { fakeUs += 5000; left::loop(); } need(!left::packet.sensorOk, "陀螺儀睡著時會報沒有反應");
+  fakeImu = good; for (int i = 0; i < 4; i++) { fakeUs += 5000; left::loop(); } need(left::packet.sensorOk, "陀螺儀恢復後自動接回");
 }

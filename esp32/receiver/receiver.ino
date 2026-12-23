@@ -9,6 +9,7 @@
 const char* WIFI_NAME = "Footwork-ESP32";
 const char* WIFI_PASSWORD = "footwork2026";  // 至少 8 個字，請自行更換
 
+constexpr uint32_t MAX_RECORD_US = 1800000000;  // 30 分鐘；微秒計時再久會超過整數上限
 constexpr int MAX_STEPS = 4000, WAVE = 1200;  // 波形保留最近 6 秒
 struct Arrived { Packet packet; uint32_t atUs; uint8_t mac[6]; };
 struct Foot {
@@ -128,10 +129,14 @@ void startRecording() {
   server.send(204);
 }
 
-void stopRecording() {
-  drainInbox();
+void endRecording() {
   if (recording) stopUs = micros();
   recording = false;
+}
+
+void stopRecording() {
+  drainInbox();
+  endRecording();
   server.send(204);
 }
 
@@ -197,6 +202,7 @@ void setup() {
 
 void loop() {
   drainInbox();
+  if (recording && micros() - startUs > MAX_RECORD_US) { endRecording(); full = true; }
   server.handleClient();
   delay(1);
 }

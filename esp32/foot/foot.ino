@@ -52,7 +52,7 @@ bool readImu(int16_t out[6]) {
     raw[i] = (int16_t)((high << 8) | low);
   }
   for (int i = 0; i < 3; i++) { out[i] = raw[i]; out[i + 3] = raw[i + 4]; }  // raw[3] 是溫度
-  return true;
+  return raw[0] || raw[1] || raw[2];  // 加速度全為 0 表示感測器斷電後又睡著，要重新喚醒
 }
 
 void setup() {
@@ -103,7 +103,7 @@ void loop() {
   } else {
     memset(raw, 0, sizeof(packet.data[0]));
     packet.sensorOk = 0;
-    if (seq % 200 == 0) startImu();      // 接線鬆脫後重新接上可自行恢復
+    if (seq % 25 == 0) startImu();      // 接線鬆脫後重新接上可自行恢復
   }
 
   if (filled == 0) packet.firstUs = now;
