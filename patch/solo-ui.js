@@ -64,7 +64,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const flagged = result.trips.filter(trip => trip.flags.length)
     return jsxs('section', { children: [
       jsx('h2', { children: '最需要改善的一件事' }),
-      jsx('p', { style: { color: 'var(--lime)', fontSize: '1.1rem' }, children: adviceText(result) }),
+      jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
       flagged.length > 0 && jsxs('details', { children: [
         jsx('summary', { children: '建議回看的趟次' }),

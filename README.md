@@ -8,8 +8,11 @@
 | --- | --- |
 | `patch/extras.js` | 新增邏輯：防連點、復原、壞紀錄隔離、錄影暫存、模型下載、時間建議 |
 | `patch/worker-search.js` | 單人追蹤：整張畫面找不到球員時放大搜尋 |
+| `patch/sensor.js` | 匯入 ESP32 腳步紀錄、和影片對時、每趟步數 |
 | `patch/sw.js` | 離線快取 |
 | `patch/solo.js`、`patch/solo-ui.js` | 單人六點練習分析與複核頁介面；`patch/solo-sim.mjs` 是驗證用的虛擬球員 |
+| `patch/theme.css`、`patch/court.js`、`patch/pages.js` | 外觀、照實際尺寸畫的球場、首頁與訓練中畫面 |
+| `esp32/` | 腳上感測器與接收器的 ESP32 程式，說明在 `esp32/README.md` |
 | `patch/apply.mjs` | 把以上內容套用到 `685ff49` 的打包檔並重新產生網站 |
 
 ```

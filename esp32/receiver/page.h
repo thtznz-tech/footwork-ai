@@ -1,0 +1,15 @@
+#pragma once
+#include <pgmspace.h>
+const char PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>腳步感測器</title>
+<style>body{font:17px/1.6 -apple-system,'PingFang TC',sans-serif;background:#fff;color:#131a17;padding:16px;max-width:640px;margin:auto}h1{font-size:1.5rem;margin:0 0 12px}section{border-top:1px solid #cfd8d3;padding:16px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}b{display:block;font-size:3rem;line-height:1.2;font-variant-numeric:tabular-nums}small{color:#4a5751}a{color:#14664a}button,a.b{font:inherit;font-weight:700;display:block;width:100%;box-sizing:border-box;min-height:52px;padding:12px;margin:8px 0;border:1px solid #14664a;border-radius:6px;background:#14664a;color:#fff;text-align:center;text-decoration:none}a.b,button.x{background:#fff;color:#14664a}canvas{width:100%;height:150px;background:#14664a}.bad{color:#b3261e}</style></head><body>
+<h1>腳步感測器</h1><div class="two"><section>左腳<b id="n0">0</b><small id="s0"></small></section><section>右腳<b id="n1">0</b><small id="s1"></small></section></div>
+<section><div id="time" role="status">尚未記錄</div><button id="go">開始記錄</button><a class="b" href="/steps.json" download="footwork-steps.json">下載這次的腳步紀錄</a><small>開始錄影後，請先用同一隻腳連續用力踏三下，之後才能和影片對齊時間。</small></section>
+<section><button class="x" id="wave">看最近 6 秒的波形</button><canvas id="c0" hidden></canvas><canvas id="c1" hidden></canvas><small id="tip" hidden>白線是震動大小，上方黃色記號是被算成一步的位置。一個尖峰有兩個記號就是多算，沒有記號就是漏算。</small> <a href="/wave.csv" download="footwork-wave.csv">下載波形 CSV</a></section>
+<script>
+const $=id=>document.getElementById(id);let rec=false;
+async function tick(){try{const s=await(await fetch('/state')).json();rec=s.recording;$('go').textContent=rec?'停止記錄':'開始記錄';$('time').textContent=(rec?'● 記錄中 ':'已記錄 ')+(s.ms/1000).toFixed(1)+' 秒，共 '+s.steps+' 步'+(s.full?'（已滿，請停止）':'');
+s.feet.forEach((f,i)=>{$('n'+i).textContent=f.steps;const bad=!f.online||!f.sensor;$('s'+i).className=bad?'bad':'';$('s'+i).textContent=!f.online?'沒有收到訊號':!f.sensor?'陀螺儀沒有反應':'每秒 '+f.perSecond+' 步，掉資料 '+f.lost+'%'+(f.clipped?'，撞擊超出量程':'')})}catch{$('time').textContent='連不到接收器，請確認 Wi-Fi'}setTimeout(tick,300)}
+$('go').onclick=()=>fetch(rec?'/stop':'/start',{method:'POST'}).catch(()=>{});
+$('wave').onclick=async()=>{const rows=(await(await fetch('/wave.csv')).text()).trim().split('\n').slice(1).map(r=>r.split(','));['LEFT','RIGHT'].forEach((name,i)=>{const c=$('c'+i),d=rows.filter(r=>r[0]===name);c.hidden=$('tip').hidden=false;const w=c.width=c.clientWidth*2,h=c.height=300,g=c.getContext('2d'),x=m=>w*(1+m/6000),y=a=>h-8-Math.min(1,a/8)*(h-16);g.fillStyle='#fff';g.font='26px system-ui';g.fillText(i?'右腳':'左腳',10,30);g.fillStyle='#ffe14d';d.filter(r=>r[8]==='1').forEach(r=>g.fillRect(x(+r[1])-4,44,8,36));g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();d.forEach(r=>g.lineTo(x(+r[1]),y(Math.hypot(+r[2],+r[3],+r[4]))));g.stroke()})};
+tick();
+</script></body></html>)HTML";

@@ -61,10 +61,10 @@ edit('function Sz({session:r,history:e}){', 'function Sz({session:r,history:e,pr
 edit('E.jsx("span",{children:r.participant}),E.jsxs("small",{children:[new Date(r.created)',
   'E.jsx("span",{children:r.participant+(fwP.hand==="未指定"?"":" · 慣用"+fwP.hand)}),E.jsxs("small",{children:[new Date(r.created)')
 edit('E.jsx("th",{children:"差值"})]', 'E.jsx("th",{children:"差值"}),E.jsx("th",{children:"快慢差"})]')
-edit('return E.jsxs("tr",{children:[E.jsx("th",{scope:"row",children:m}),', 'return E.jsxs("tr",{children:[E.jsx("th",{scope:"row",children:FX.isFocus(fwP.goal,p)?m+" ★":m}),')
+edit('return E.jsxs("tr",{children:[E.jsx("th",{scope:"row",children:m}),', 'return E.jsxs("tr",{children:[E.jsx("th",{scope:"row",children:FX.isFocus(fwP.goal,p)?m+"（重點）":m}),')
 edit('E.jsx("td",{children:_z(S.median,_.median)})]', 'E.jsx("td",{children:_z(S.median,_.median)}),E.jsx("td",{children:Vl(FX.spread(o,p))})]')
 edit('f?E.jsxs("p",{children:["上場為同一選手',
-  'E.jsxs("small",{children:["★ 是目標「",fwP.goal,"」的重點項目。快慢差為本場最慢減最快，越小越穩定，至少兩趟才會顯示。"]}),f?E.jsxs("p",{children:["上場為同一選手')
+  'E.jsxs("small",{children:["「重點」是依目標「",fwP.goal,"」挑出的項目。快慢差為本場最慢減最快，越小越穩定，至少兩趟才會顯示。"]}),f?E.jsxs("p",{children:["上場為同一選手')
 edit('E.jsx(Sz,{session:J,history:I})', 'E.jsx(Sz,{session:J,history:I,profile:k})')
 
 // ---- 紀錄保護 ----
@@ -82,7 +82,7 @@ edit(':ce():null]})', ':ce():o?E.jsx("button",{onClick:FX.downloadRaw,children:"
 
 // ---- 計時 ----
 edit('[b,P]=ee.useState(""),k=t.profiles.find(',
-  '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(0),[fwRun,fwSetRun]=ee.useState(!1),k=t.profiles.find(')
+  '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(4),[fwRun,fwSetRun]=ee.useState(!1),k=t.profiles.find(')
 edit('},[!!H]);',
   '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id,fwTimer=setInterval(()=>re(()=>K({id:fwId},!0)),fwAuto*1e3);return()=>clearInterval(fwTimer)},[H==null?void 0:H.id,fwRun,fwAuto]);')
 edit('function Z(){const J=us()', 'function Z(){FX.keepStorage();const J=us()')
@@ -93,20 +93,12 @@ edit('if(Q({...J,tasks:se,updated:ae}),_e', 'if(Q({...J,tasks:se,updated:ae,...f
 edit('xe.onerror=pt=>c("語音無法播放，請看場區指示。"+pt.error),window.speechSynthesis.speak(xe)}',
   'xe.onerror=pt=>{["canceled","interrupted"].includes(pt.error)||c("語音無法播放，請看場區指示。"+pt.error)},xe.onstart=()=>{try{const z=FX.moveCue(fwT.current.sessions.find(y=>y.id===J.id),se.length,us());z&&Q(z)}catch(pt){c("無法記錄語音時間 · "+vg(pt))}},(window.speechSynthesis.speaking||window.speechSynthesis.pending)&&window.speechSynthesis.cancel(),window.speechSynthesis.speak(xe)}')
 edit('function F(J){const ae=', 'function F(J){J=fwT.current.sessions.find(z=>z.id===J.id),fwSetRun(!1);const ae=')
-edit('bz[SC(ae)]})]}),',
-  `bz[SC(ae)]}),E.jsxs("div",{className:"row",children:[E.jsx("button",{disabled:D||!J.tasks.length,onClick:()=>re(()=>{const z=fwT.current.sessions.find(y=>y.id===J.id);fwTap.block(us()),window.speechSynthesis&&window.speechSynthesis.cancel(),Q({...z,tasks:FX.undoLast(z.tasks),updated:us()})}),children:"復原上一步"}),fwAuto>0&&E.jsx("button",{"aria-pressed":fwRun,onClick:()=>{if(!fwRun&&g&&window.speechSynthesis){const z=new SpeechSynthesisUtterance("準備");z.lang="zh-TW",window.speechSynthesis.speak(z)}fwSetRun(!fwRun)},children:fwRun?"暫停自動出題":"開始自動出題（每 "+fwAuto+" 秒）"})]})]}),`)
-edit('h!=="自由記錄"&&E.jsxs("label",{className:"field-voice"',
-  'h!=="自由記錄"&&E.jsxs("label",{children:["出題方式",E.jsxs("select",{value:fwAuto,onChange:J=>fwSetAuto(Number(J.target.value)),children:[E.jsx("option",{value:0,children:"同伴按鍵出題"}),[4,6,8,10].map(J=>E.jsxs("option",{value:J,children:["單人練習 · 每 ",J," 秒自動出題"]},J))]})]}),h!=="自由記錄"&&E.jsxs("label",{className:"field-voice"')
-edit(':"請同伴按鍵記錄啟動、到位和回位。可在訓練結束後用影片校正。"',
-  ':fwAuto?"系統會定時報方向，不需要同伴按鍵。請開啟錄影，結束後用影片補上啟動、到位和回位時間。":"請同伴按鍵記錄啟動、到位和回位。可在訓練結束後用影片校正。"')
 edit('ae.tasks.filter(se=>se.returned!==null).length', 'ae.tasks.filter(se=>se.returned!==null&&!se.void).length')
 edit('E.jsx(mz,{sid:J.id',
   `J.tasks.length>0&&E.jsx("section",{children:E.jsxs("details",{children:[E.jsxs("summary",{children:["逐趟檢查 · 共 ",J.tasks.length," 趟，作廢 ",J.tasks.filter(z=>z.void).length," 趟"]}),E.jsx("p",{children:"誤按的趟次可以作廢，沒有影片也能操作。作廢只是不列入報告，原始時間會保留，隨時可以恢復。"}),J.tasks.map(z=>E.jsxs("div",{className:"item",children:[E.jsxs("span",{children:[z.id," · ",z.target,z.void?"（已作廢）":"",E.jsx("small",{children:[["啟動","cue","onset"],["到位","onset","arrival"],["回位","arrival","returned"]].map(([y,q,w])=>y+" "+(z[q]===null||z[w]===null?"—":((z[w]-z[q])/1e6).toFixed(2)+" 秒")).join("　")})]}),E.jsx("button",{disabled:D,"aria-label":(z.void?"恢復":"作廢")+"第 "+z.id+" 趟",onClick:()=>re(()=>Q({...J,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})),children:z.void?"恢復":"作廢"})]},z.id))]})}),E.jsx(mz,{sid:J.id`)
-edit('G(!0),E.jsxs("details",',
-  'FX.unsavedCount(t.sessions)>=5&&E.jsxs("p",{role:"status",children:["有 ",FX.unsavedCount(t.sessions)," 場紀錄尚未備份。清除瀏覽器資料會一併刪除紀錄，",E.jsx("a",{href:"#/history",children:"前往備份"}),"。"]}),G(!0),E.jsxs("details",{children:[E.jsx("summary",{children:"離線使用"}),E.jsx("p",{children:"到沒有網路的球場前，先在這裡下載視覺模型（約 9 至 17 MB，建議使用 Wi-Fi）。也可以把網站加入手機主畫面。"}),E.jsx("button",{disabled:D,onClick:()=>re(async()=>{await FX.fetchVision(J=>c("下載離線模型 "+J+" / 約 17 MB")),c("離線模型已下載完成。")}),children:"下載離線模型"})]}),E.jsxs("details",')
 
 // ---- 單人步法分析 ----
-edit('const fC=.075,zy=.55,', 'const FwSolo=FX.soloUI(ee,E,()=>new FB({name:"solo"})),fC=.075,zy=.55,')
+edit('const fC=.075,zy=.55,', 'const FwSolo=FX.soloUI(ee,E,()=>new FB({name:"solo"})),FwSensor=FX.sensorUI(ee,E),fC=.075,zy=.55,')
 edit('[re,W]=ee.useState(!1)', '[re,W]=ee.useState(!1),[fwFull,fwSetFull]=ee.useState(!0)')
 // 遮罩 0% 就是完整畫面，沿用原本的固定遮罩流程
 edit('p.current=re?Z:null', 'p.current=re?Z:fwFull?0:null')
@@ -117,24 +109,58 @@ edit('const fwParts=', 'const fwKeep=p.current===0,fwParts=')
 edit('{sid:r,participant:e,source:t,startUs:an,blob:Ir', '{full:fwKeep,sid:r,participant:e,source:t,startUs:an,blob:Ir')
 edit('E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re',
   'E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se||re,checked:fwFull&&!re,onChange:ke=>fwSetFull(ke.target.checked)})," 保留全身畫面 · 錄完可詳細分析步法。旁人也會入鏡，影片只存在這台裝置"]}),E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re')
-edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{clip:r,url:e,tasks:n,startUs:se,durationMs:_,onSave:f.solo}),E.jsxs("div",{className:"vr-grid",children:[')
-edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z})')
-edit('||i.stopped!==i.updated))throw', '||i.stopped!==i.updated)||!FX.validSolo(i.solo))throw')
+edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{clip:r,url:e,tasks:n,startUs:se,durationMs:_,onSave:f.solo}),f&&E.jsx(FwSensor.Panel,{tasks:n,startUs:se,durationMs:_,currentMs:C,onSave:f.sensor}),E.jsxs("div",{className:"vr-grid",children:[')
+edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z}),sensor:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),sensor:z})')
+edit('||i.stopped!==i.updated))throw', '||i.stopped!==i.updated)||!FX.validSolo(i.solo)||!FX.validSensor(i.sensor))throw')
 // 作廢趟次後舊結論不再成立，清掉重算
 edit('Q({...J,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})', 'Q({...J,solo:void 0,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})')
-edit('J.tasks.length>0&&E.jsx("section"', 'J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),J.tasks.length>0&&E.jsx("section"')
+edit('J.tasks.length>0&&E.jsx("section"', 'J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),J.sensor&&E.jsx(FwSensor.Result,{sensor:J.sensor,tasks:J.tasks}),J.tasks.length>0&&E.jsx("section"')
+
+// ---- 版面 ----
+function swap(from, to, text) {
+  const start = js.indexOf(from), end = js.indexOf(to, start)
+  if (start < 0 || end < 0 || js.indexOf(from, start + 1) >= 0) throw Error('找不到要換掉的段落：' + from)
+  js = js.slice(0, start) + text + js.slice(end)
+}
+swap('function xm({selected:r', 'const cD=[', 'const xm=FX.courtUI(E,wn);')
+swap('function ce(){', 'function we(J){', read('patch/pages.js').replace(/^\/\/.*\n/gm, ''))
+swap('function tA(){', '/*! ****', 'function tA(){return E.jsx("a",{className:"brand",href:"#/",children:"Footwork AI"})}function rA({nav:r}){return E.jsx("nav",{"aria-label":"主選單",children:r.map(([e,t])=>E.jsx(qL,{end:!0,to:e,children:t},e))})}')
+swap('const eA=[', 'function tA(){', '')
+// 沒開始訓練時「即時訓練」等於首頁，「訓練報告」等於歷史紀錄，所以只留兩個去處；舊網址仍可開啟
+edit('[["/","訓練總覽"],["/live","即時訓練"],["/report","訓練報告"],["/history","歷史紀錄"]]', '[["/","訓練"],["/history","紀錄"]]')
+edit('E.jsx(tA,{}),E.jsxs("div",{className:"connection",children:[E.jsx("span",{children:"本機儲存"}),', 'E.jsx(tA,{}),!H&&E.jsx(rA,{nav:Dz}),E.jsxs("div",{className:"connection",children:[')
+edit('E.jsx(rA,{nav:H?[[e.pathname,"訓練進行中"]]:Dz}),', '')
+edit('E.jsx("i",{children:e.participant.slice(0,1)}),E.jsx("b",{children:e.participant}),E.jsx("span",{children:"⌄"})', 'E.jsx("b",{children:e.participant}),E.jsx("svg",{width:12,height:8,viewBox:"0 0 12 8","aria-hidden":"true",children:E.jsx("path",{d:"M1 1l5 5 5-5",fill:"none",stroke:"currentColor",strokeWidth:2})})')
+edit('v]=ee.useState(Dm[0])', 'v]=ee.useState(Dm[1])')
+edit('E.jsxs("span",{className:"pill",children:[((e-r)/1e6).toFixed(1)," 秒"]})', 'E.jsxs("span",{className:"clock",children:[((e-r)/1e6).toFixed(1)," 秒"]})')
+edit('V==="history"?E.jsxs(E.Fragment,{children:[G()', 'V==="history"?E.jsxs(E.Fragment,{children:[E.jsx("h1",{children:"紀錄"}),G()')
+edit('J?"最近訓練":"歷史紀錄"', 'J?"最近訓練":"所有場次"')
+edit('E.jsx("p",{children:"橫拍時請確認', 'E.jsxs("details",{children:[E.jsx("summary",{children:"拍攝說明與隱私"}),E.jsx("p",{children:"橫拍時請確認')
+edit('影片僅此裝置、瀏覽器與網址可讀。"}),', '影片僅此裝置、瀏覽器與網址可讀。"})]}),')
+edit('children:"下半身錄影"', 'children:"錄影"')
+edit('children:"下半身影片複核"', 'children:"影片"')
+edit('若有錄影，請先在下方複核時間，分析完成後會鎖定本場計時。', '有錄影的話，先往下看影片和分析。確認沒問題後完成複核，計時就會鎖定。')
+edit('children:"分析本次訓練"', 'children:"完成複核，看報告"')
+edit('左腿青綠實線，右腿橘色虛線。', '左腿綠色實線，右腿橘色虛線。')
+// 最需要改善的一件事放最前面，數字在後
+edit('J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),', '')
+edit('children:ae?"訓練報告":"訓練複核"}),', 'children:ae?"訓練報告":"訓練複核"}),J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),')
+edit('children:"人工計時摘要"', 'children:"計時"')
+const css = read('patch/theme.css')
 
 // ---- 輸出 ----
-// 三個可讀檔合成一個模組，去掉彼此之間的 import
-const extras = ['extras', 'solo', 'solo-ui'].map(name => read('patch/' + name + '.js').replace(/^import .*\n/gm, '')).join('\n'), extrasName = 'field-extras-' + hash(extras) + '.js'
+// 可讀檔合成一個模組，去掉彼此之間的 import
+const extras = ['extras', 'solo', 'solo-ui', 'sensor', 'court'].map(name => read('patch/' + name + '.js').replace(/^import .*\n/gm, '')).join('\n'), extrasName = 'field-extras-' + hash(extras) + '.js'
 js = 'import*as FX from"./' + extrasName + '";' + js
 const mainName = 'index-' + hash(js) + '.js'
-for (const file of readdirSync('assets')) if (/^(index|field-extras|pose\.worker)-.*\.js$/.test(file)) rmSync('assets/' + file)
+for (const file of readdirSync('assets')) if (/^(index|field-extras|pose\.worker)-.*\.(js|css)$/.test(file)) rmSync('assets/' + file)
 writeFileSync('assets/' + extrasName, extras)
 writeFileSync('assets/' + mainName, js)
 writeFileSync('assets/' + workerName, worker)
+const cssName = 'index-' + hash(css) + '.css'
+writeFileSync('assets/' + cssName, css)
 
-const html = original('index.html').replace('index-CjDG4-0x.js', mainName).replace('<title>',
+const html = original('index.html').replace('index-CjDG4-0x.js', mainName).replace('index-COBHi4gr.css', cssName).replace('width=device-width,initial-scale=1', '$&,viewport-fit=cover').replace('#0c1921', '#ffffff').replace(/<link rel="icon"[^>]*>/, '<link rel="icon" href="./icon-192.png">').replace('<title>',
   '<meta name="description" content="羽球六點步法計時、下肢錄影與複核，資料只存在你的瀏覽器。"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><title>')
 writeFileSync('index.html', html)
 

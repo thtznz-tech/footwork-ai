@@ -1,0 +1,132 @@
+/* 真實球場：亮底黑字，只有一種綠，就是地墊。綠底只給球場、主要按鈕和目前位置。 */
+:root {
+  color-scheme: light;
+  --mat: #14664a; --mat-dark: #0e4e38; --ink: #131a17; --soft: #4a5751; --rule: #cfd8d3; --paper: #fff; --quiet: #eef2f0; --stop: #b3261e;
+  --left-foot: #0b7a5c; --right-foot: #a85400;
+}
+* { box-sizing: border-box }
+::selection { background: var(--mat); color: #fff }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+body { background: var(--paper); color: var(--ink); font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; -webkit-text-size-adjust: 100%; accent-color: var(--mat) }
+h1, h2, h3 { line-height: 1.3; margin: 0; text-wrap: balance }
+h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 16px }
+h2 { font-size: 1.25rem; font-weight: 700 }
+h3 { font-size: 1.0625rem; font-weight: 700; margin: 24px 0 8px }
+p { margin: 8px 0; max-width: 40em }
+small { font-size: .875rem }
+p, small, label { color: var(--soft) }
+a { color: var(--mat); text-underline-offset: 4px }
+[hidden] { display: none !important }
+
+/* 頁首：名稱、兩個去處、選手 */
+header { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: env(safe-area-inset-top) 16px 0; border-bottom: 1px solid var(--rule); background: var(--paper) }
+.brand { color: var(--ink); font-size: 1.125rem; font-weight: 800; text-decoration: none; margin-right: auto; white-space: nowrap }
+nav { display: flex; align-self: stretch }
+nav a { display: flex; align-items: center; min-width: 56px; justify-content: center; padding: 0 12px; color: var(--soft); text-decoration: none; font-weight: 600; box-shadow: inset 0 -3px 0 transparent }
+nav a.active { color: var(--mat); box-shadow: inset 0 -3px 0 var(--mat) }
+.profile-pick { max-width: 9rem; min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 6px }
+.profile-pick:disabled { background: none }
+.profile-pick b { overflow: hidden; text-overflow: ellipsis }
+.profile-pick svg { flex: none }
+
+main { max-width: 1080px; margin: auto; padding: 24px 16px calc(56px + env(safe-area-inset-bottom)) }
+section { padding: 24px 0; border-top: 1px solid var(--rule); min-width: 0; overflow-wrap: anywhere }
+main > section:first-child, h1 + section, .layout section, [role=alert] + section { border-top: 0; padding-top: 0 }
+.heading, .item, .row, .vr-row, .court-foot { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap }
+.heading, .item, .vr-between { justify-content: space-between }
+.heading { margin-bottom: 12px }
+.item { padding: 12px 0; border-top: 1px solid var(--rule) }
+.item small { display: block }
+.row, .vr-row { margin-top: 12px }
+.empty { padding: 8px 0 }
+
+/* 控制項 */
+button, input, select { font: inherit; touch-action: manipulation }
+button { min-height: 44px; padding: 8px 16px; border: 1px solid #8a9991; border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer }
+button:hover { background: var(--quiet) }
+button:active { background: var(--rule) }
+button:disabled { color: #6b7771; border-color: var(--rule); background: var(--quiet); cursor: not-allowed }
+.primary { background: var(--mat); border-color: var(--mat); color: #fff; font-weight: 700 }
+.primary:hover { background: var(--mat-dark) }
+.primary:active { background: #0a3d2c }
+.start, .field-action { width: 100%; min-height: 56px; font-size: 1.125rem }
+label { display: block; font-size: .9375rem }
+select, input:not([type=checkbox]):not([type=range]):not([type=file]) { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 1px solid #8a9991; border-radius: 6px; background: var(--paper); color: var(--ink) }
+input[type=checkbox] { width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: -4px }
+input[type=range] { display: block; width: 100%; height: 32px; margin: 0; cursor: pointer }
+input[type=file] { display: block; max-width: 100%; margin-top: 4px; padding: 8px 0 }
+.row select, .vr-row select { width: auto; margin: 0 }
+summary { min-height: 44px; padding: 10px 0; color: var(--ink); font-weight: 600; cursor: pointer }
+details { border-top: 1px solid var(--rule) }
+section > details { border-top: 0 }
+[role=alert] { padding: 12px 16px; margin-bottom: 16px; border-radius: 6px; background: #fbe9e7; color: #7a1a14 }
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; margin: 8px 0 }
+th, td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--rule); text-align: left; font-weight: 400 }
+thead th { color: var(--soft); font-size: .875rem }
+tbody th { font-weight: 600 }
+output, .clock { font-variant-numeric: tabular-nums }
+
+/* 球場 */
+.target-panel { background: var(--mat); margin: -24px -16px 0; padding: 0 !important }
+.court { position: relative; width: min(100%, 42vh * 7 / 7.6, 480px); aspect-ratio: 7 / 7.6; margin: auto; background: var(--mat) }
+.court svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.court path, .court circle { fill: none; stroke: #fff }
+.lines { stroke-width: .04 }
+.net { stroke-width: .11 }
+.route { stroke-width: .07 }
+.court .base { fill: #fff; stroke: none }
+.point, .point:hover { position: absolute; transform: translate(-50%, -50%); min-height: 0; padding: 4px 10px; border: 0; border-radius: 4px; background: var(--mat); color: #fff; font-size: 1rem; font-weight: 600; line-height: 1.35; text-align: center; white-space: nowrap }
+button.point { min-height: 44px; text-decoration: underline; text-underline-offset: 4px }
+.point b { display: block; font-size: .875rem; font-variant-numeric: tabular-nums }
+.point.selected, .point.selected:hover { background: #fff; color: var(--mat-dark); text-decoration: none }
+.court :focus-visible { outline-color: #fff }
+.court-foot { justify-content: space-between; margin-top: 12px }
+
+/* 首頁 */
+.setup { padding-bottom: 24px }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 4px }
+.field-voice { display: flex; align-items: center; min-height: 44px }
+
+/* 訓練中：手機架在遠處也要看得到方向 */
+.cue { font-size: clamp(3.5rem, 21vw, 7rem); line-height: 1.1; font-weight: 800; margin: 0 0 12px; white-space: nowrap }
+.cue.idle { font-size: 2rem; line-height: 1.6 }
+.clock { font-size: 1.25rem; font-weight: 700 }
+.live .court { width: min(100%, 34vh * 7 / 7.6, 420px) }
+.live .field-action { margin-top: 16px; min-height: 72px; font-size: 1.375rem }
+
+/* 相機與影片 */
+.cam-screen { position: relative; max-width: 710px; margin: auto; overflow: hidden; background: #000 }
+.cam-screen canvas { display: block; width: 100%; max-height: 58vh; object-fit: contain }
+.cam-screen canvas + canvas { position: absolute; inset: 0; pointer-events: none }
+.cam label { margin-top: 12px }
+.cam .rec-start, .cam .rec-stop { background: var(--stop); border-color: var(--stop); color: #fff; font-weight: 700 }
+.cam .rec-start:disabled { background: var(--quiet); border-color: var(--rule); color: #6b7771 }
+.cam-stats { display: block }
+.vr-grid { display: grid; gap: 24px; margin-top: 24px }
+.vr-stage { position: relative; width: fit-content; max-width: 100%; margin: auto; overflow: hidden; background: #000 }
+.vr-stage video { display: block; max-width: 100%; max-height: 58vh }
+.vr-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.vr-left { color: var(--left-foot) } .vr-right { color: var(--right-foot) }
+.video-review small { display: block; margin-top: 8px }
+.vr-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 }
+.vr-actions { padding-top: 16px; border-top: 1px solid var(--rule) }
+.vr-actions button:last-child { color: var(--stop); border-color: var(--stop) }
+.finding { color: var(--ink); font-size: 1.25rem; font-weight: 700; margin: 8px 0 }
+
+dialog.profiles { width: 100%; max-width: min(440px, 92vw); padding: 24px; border: 0; border-radius: 8px; color: var(--ink) }
+dialog::backdrop { background: #0009 }
+.profiles label { margin-bottom: 16px }
+.profiles .primary { width: 100% }
+
+@media (min-width: 820px) {
+  header { padding-inline: max(24px, calc(50vw - 540px)) }
+  main { padding-top: 32px }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr); gap: 48px; align-items: center }
+  .target-panel { margin: 0; border-radius: 4px }
+  .target-panel .court { width: min(100%, 60vh * 7 / 7.6) }
+  .setup .choices { margin-top: 0 }
+  .live { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: center }
+  .live .court { grid-row: 1 / span 4; width: 100% }
+  .vr-grid { grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr) }
+}
+@media (prefers-reduced-motion: no-preference) { button, nav a { transition: background-color .15s, color .15s } .route { stroke-dasharray: 6; animation: go .25s cubic-bezier(.16, 1, .3, 1) } @keyframes go { from { stroke-dashoffset: 6 } } }

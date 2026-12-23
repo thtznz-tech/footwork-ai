@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
 import { adviceText, feetCrossed, summarise, validSolo } from './solo.js'
+import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
 import { evaluate } from './solo-sim.mjs'
 
 const S = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
@@ -102,4 +103,21 @@ test('轉身面向鏡頭不算腳交叉', () => {
   assert.equal(feetCrossed(body(.55, .45, .58, .42), 1), false)
   assert.equal(feetCrossed(body(.45, .55, .58, .42), 1), true)
   assert.equal(feetCrossed(body(.501, .499, .45, .55), 1), false)
+})
+
+test('感測器紀錄：認出三下踏地、對時、分趟', () => {
+  // 先走六步（左右交替）、右腳踏三下、再跑兩趟
+  const walk = [0, 500, 1000, 1500, 2000, 2500].map((t, i) => ({ t, foot: i % 2 ? 'RIGHT' : 'LEFT' }))
+  const stomp = [4000, 4600, 5200].map(t => ({ t, foot: 'RIGHT' }))
+  const run = [8500, 8700, 8900, 9100, 12700].map((t, i) => ({ t, foot: i % 2 ? 'RIGHT' : 'LEFT' }))
+  const file = steps => JSON.stringify({ type: 'footwork-esp32', version: 1, durationMs: 15000, steps })
+  const steps = readSteps(file([...walk, ...stomp, ...run]))
+  assert.equal(thirdStomp(steps), 5200)
+  assert.throws(() => thirdStomp(walk), /踏三下/)
+  // 影片中第三下在 2200 ms，所以感測器時間要減 3000
+  const summary = sensorSummary(steps, 2200 - 5200, [{ id: 1, cue: 5000 }, { id: 2, cue: 9000 }], 12000)
+  assert.deepEqual(summary.trips, [{ id: 1, first: 500, left: 2, right: 2, fastest: 4 }, { id: 2, first: 700, left: 1, right: 0, fastest: 1 }])
+  assert.ok(validSensor(JSON.parse(JSON.stringify(summary))) && validSensor(undefined))
+  assert.ok(!validSensor({ trips: [{ id: 1, first: 'x', left: 1, right: 1, fastest: 1 }] }) && !validSensor(null))
+  for (const bad of ['{', '{}', file([{ t: 1, foot: 'UP' }]), file([null])]) assert.throws(() => readSteps(bad))
 })
