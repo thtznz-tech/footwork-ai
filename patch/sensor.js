@@ -1,4 +1,4 @@
-import { lastTripEnd } from './solo.js'
+import { knownAfter, lastTripEnd } from './solo.js'
 
 // 匯入 ESP32 接收器的腳步紀錄，用「同一隻腳連踏三下」和影片對時，再依指令切成每一趟。
 const FEET = ['LEFT', 'RIGHT'], MAX_STEPS = 4000
@@ -21,15 +21,16 @@ export function thirdStomp(steps) {
   throw Error('找不到對時用的踏地。請在開始錄影後，用同一隻腳連續用力踏三下。')
 }
 
-// trips：{ id, cue }，cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
+// trips：{ id, cue, known }，known 是多久後才聽得出方向；cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
 export function sensorSummary(steps, offset, trips, endMs) {
   const at = steps.map(({ t, foot }) => ({ t: t + offset, foot }))
   const lastEnd = lastTripEnd(trips.map(trip => trip.cue), endMs)
-  return { trips: trips.map(({ id, cue }, i) => {
+  return { trips: trips.map(({ id, cue, known = 0 }, i) => {
     const own = at.filter(step => step.t >= cue && step.t < (trips[i + 1]?.cue ?? lastEnd))
     // 每秒最多幾步：任一秒內的最大步數
     const fastest = Math.max(0, ...own.map(from => own.filter(step => step.t >= from.t && step.t < from.t + 1000).length))
-    return { id, first: own.length ? Math.round(own[0].t - cue) : null, left: own.filter(step => step.foot === 'LEFT').length, right: own.filter(step => step.foot === 'RIGHT').length, fastest }
+    const first = own.find(step => step.t >= cue + known)
+    return { id, first: first ? Math.round(first.t - cue - known) : null, left: own.filter(step => step.foot === 'LEFT').length, right: own.filter(step => step.foot === 'RIGHT').length, fastest }
   }) }
 }
 
@@ -53,13 +54,13 @@ export function sensorUI(React, { jsx, jsxs }) {
           jsx('td', { children: row.fastest ? '每秒 ' + row.fastest + ' 步' : '—' }),
         ] }, row.id)) }),
       ] }),
-      jsx('small', { children: '「第一步」是聽到指令後，第一次有腳落地的時間。試用功能，步數請先和慢動作影片核對。' }),
+      jsx('small', { children: '「第一步」是聽出方向後，第一次有腳落地的時間。試用功能，步數請先和慢動作影片核對。' }),
     ] })
   }
 
   function Panel({ tasks, startUs, durationMs, currentMs, onSave }) {
     const [steps, setSteps] = React.useState(null), [state, setState] = React.useState('')
-    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     if (!tasks.length) return null
     async function choose(event) {
       const file = event.target.files?.[0]

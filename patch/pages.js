@@ -14,7 +14,7 @@ function ce() {
         ] }),
         !free && E.jsxs("label", { className: "field-voice", children: [E.jsx("input", { type: "checkbox", checked: g, onChange: J => p(J.target.checked) }), "語音播報方向"] }),
         E.jsx("button", { disabled: D || !i, className: "primary start", onClick: () => re(Z), children: "開始訓練" }),
-        E.jsx("p", { children: free ? "開啟相機記錄自己的步法，結束後慢放複核。" : fwAuto ? "一個人就能練。開啟錄影，結束後會找出最需要改善的一件事。" : "同伴按鍵記錄啟動、到位和回位，結束後可用影片校正。" }),
+        E.jsx("p", { children: free ? "開啟相機記錄自己的步法，結束後慢放複核。" : fwAuto ? "一個人就能練。手機橫放，架在球網另一側、離地 1.2 公尺以上，面向自己，就看得到方向也拍得到腳步。" : "同伴按鍵記錄啟動、到位和回位，結束後可用影片校正。" }),
       ] }),
     ] }),
     waiting >= 5 && E.jsxs("p", { role: "status", children: ["有 ", waiting, " 場紀錄尚未備份。清除瀏覽器資料會一併刪除紀錄，", E.jsx("a", { href: "#/history", children: "前往備份" }), "。"] }),
@@ -32,7 +32,7 @@ function de(J) {
   // iPhone 要先在按鈕裡播一次語音，之後定時播報才會有聲音
   const toggle = () => { if (!fwRun && g && window.speechSynthesis) { const z = new SpeechSynthesisUtterance("準備"); z.lang = "zh-TW"; window.speechSynthesis.speak(z) } fwSetRun(!fwRun) }
   return E.jsxs(E.Fragment, { children: [
-    E.jsxs("section", { className: "live", children: [
+    E.jsxs("section", { className: fwRun ? "live running" : "live", children: [
       E.jsx("h1", { className: se ? "cue idle" : "cue", "aria-live": "polite", children: free ? "自由記錄" : fwRun && !J.tasks.length ? "走到中心，10 秒後出題" : se ? ae ? "回到中心，準備下一趟" : "先錄影，再開始出題" : ae.target }),
       !free && E.jsx(xm, { selected: ae == null ? void 0 : ae.target }),
       E.jsxs("div", { children: [

@@ -16,14 +16,16 @@ function camera({ x = .4, y = 12, z = 2.6, fov = 65, aspect = 16 / 9 }) {
 }
 const ease = u => { u = Math.min(1, Math.max(0, u)); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 
-function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1 } = {}) {
+function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0 } = {}) {
   const R = random(seed), cam = camera(view), aspect = 16 / 9, skill = R.u(.9, 1.12)
   const cues = Array.from({ length: tripN }, (_, i) => 1000 + i * gap), truth = [], legs = []
-  let here = [...BASE], order = []
+  let here = [BASE[0] + late, BASE[1] + late], order = []
+  const begin = here
   cues.forEach((cue, i) => {
     if (!order.length) order = TARGETS.map(t => [R.u(), t]).sort((a, b) => a[0] - b[0]).map(t => t[1])
     const to = order.pop(), hits = R.u() < .75   // 犯錯的人也不是每趟都錯
-    const start = (R.u(330, 520) + (kind === 'start' && hits ? R.u(300, 550) * severity : 0)) * skill
+    const known = word * 2 / 3   // 聽到第二個字才知道方向
+    const start = known + (R.u(330, 520) + (kind === 'start' && hits ? R.u(300, 550) * severity : 0)) * skill
     const dist = Math.hypot(to[0] - here[0], to[1] - here[1]), travel = (350 + 260 * dist) * skill
     const dwell = R.u(150, 350), recover = (300 + 250 * dist) * skill * (kind === 'recover' && hits ? 1 + R.u(.6, 1) * severity : 1) 
     const stop = kind === 'offBase' && hits ? R.u(.4, .6) * severity : R.n(.06)
@@ -33,7 +35,7 @@ function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tr
     legs.push({ a, b, c, d, from: here, to, rest, tangle: kind === 'crosses' && hits && R.u() < severity, back: to[1] > 5 })
     here = rest
   })
-  const at = t => { let p = [...BASE]; for (const l of legs) { if (t < l.a) break; const u = ease((t - l.a) / (l.b - l.a)), v = ease((t - l.c) / (l.d - l.c)); p = [0, 1].map(i => t < l.c ? l.from[i] + (l.to[i] - l.from[i]) * u : l.to[i] + (l.rest[i] - l.to[i]) * v) } return p }
+  const at = t => { let p = [...begin]; for (const l of legs) { if (t < l.a) break; const u = ease((t - l.a) / (l.b - l.a)), v = ease((t - l.c) / (l.d - l.c)); p = [0, 1].map(i => t < l.c ? l.from[i] + (l.to[i] - l.from[i]) * u : l.to[i] + (l.rest[i] - l.to[i]) * v) } return p }
   const foot = (t, side) => {   // 兩腳輪流跨步，每步 280 ms
     const period = 280, phase = t / period + (side > 0 ? .5 : 0), n = Math.floor(phase), u = Math.min(1, (phase - n) / .5)
     const land = m => {
@@ -56,10 +58,12 @@ function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tr
     // 中位誤差約為腿長 noise 倍，另有 5% 明顯跳點、1% 左右標反（取自先前真實影片測試）
     points = points.map(([x, y]) => { const s = leg * noise / 1.18 * (R.u() < .05 ? 6 : 1); return [x + R.n(s) / aspect, y + R.n(s), .9] })
     if (R.u() < .01) points = points.map((_, i) => points[i ^ 1])
+    // 跑出畫面就拍不到
+    if (points.some(([x, y]) => x < 0 || x > 1 || y < 0 || y > 1)) continue
     frames.push({ t, points })
   }
   const image = CORNERS.map(([x, y]) => cam([x, y, 0]).map(v => v + R.n(cornerErr)))
-  return { frames, cues, truth, endMs, aspect, map: courtMap(image, CORNERS) }
+  return { frames, cues, truth, known: cues.map(() => word * 2 / 3), endMs, aspect, map: courtMap(image, CORNERS) }
 }
 
 const KINDS = ['none', 'start', 'recover', 'offBase', 'crosses']

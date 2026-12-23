@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
-import { adviceText, analyseSolo, feetCrossed, lastTripEnd, summarise, validSolo } from './solo.js'
+import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, validSolo } from './solo.js'
 import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
 import { framesOf } from './solo-ui.js'
 import { evaluate } from './solo-sim.mjs'
@@ -171,4 +171,25 @@ test('逐格讀影片：播放跳格時會補回，不留下大空隙', async ()
     const gaps = at.slice(1).map((t, i) => t - at[i])
     assert.ok(at[0] === 500 && at.at(-1) > 3800 && Math.max(...gaps) <= 83 * 1.6 && Math.min(...gaps) > 0, stride + ' ' + at.length)
   }
+})
+
+test('語音長度不算進反應時間，第一題沒站好也不會整場誤判', () => {
+  const cue = { state: 'RECORDING', tasks: [{ id: 1, cue: 1000, voice: true, onset: null }] }
+  const done = FX.endCue(cue, 1, 601_000)
+  assert.equal(done.tasks[0].said, 600_000)
+  assert.equal(FX.endCue(done, 1, 900_000), undefined)
+  assert.equal(FX.endCue({ tasks: [{ id: 1, cue: 1000 }] }, 1, 2000), undefined)
+  assert.deepEqual([knownAfter(done.tasks[0]), knownAfter({}), Math.round(knownAfter({ voice: true }))], [400, 0, 467])
+  for (const options of [{ word: 700 }, { late: .75 }, { view: { x: .3, y: -3.2, z: 1.5 } }]) {
+    const result = evaluate(options, { runs: 6, seed: 52 })
+    assert.ok(result.correct >= .85, JSON.stringify([options, result.table]))
+  }
+})
+
+test('計時與感測器結果也扣掉語音時間', () => {
+  const task = { voice: true, said: 600_000 }
+  assert.deepEqual(fromKnown({ index: 1, reaction: 1, arrival: 2, outward: 1 }, task), { index: 1, reaction: .6, arrival: 1.6, outward: 1 })
+  assert.equal(fromKnown({ reaction: null, arrival: null }, task).reaction, null)
+  const steps = [{ t: 200, foot: 'LEFT' }, { t: 900, foot: 'RIGHT' }]
+  assert.equal(sensorSummary(steps, 0, [{ id: 1, cue: 0, known: 400 }], 4000).trips[0].first, 500)
 })

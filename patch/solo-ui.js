@@ -1,6 +1,6 @@
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
 import { keepAwake } from './extras.js'
-import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, lastTripEnd, summarise } from './solo.js'
+import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, knownAfter, lastTripEnd, summarise } from './solo.js'
 
 const STEP_MS = 83, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
 // shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
@@ -119,7 +119,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const [state, setState] = React.useState(''), [busy, setBusy] = React.useState(false), [corners, setCorners] = React.useState(null)
     const run = React.useRef(0), picture = React.useRef(null)
     React.useEffect(() => () => { run.current++ }, [])
-    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
     async function mark() {
@@ -158,7 +158,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
         if (clip.full && live.length / (endMs - cues[0]) * 1000 < ENOUGH_FPS)
           frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
         if (stopped()) return
-        const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs })
+        const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs, known: trips.map(trip => trip.known) })
         await onSave(summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void)))
         setState('分析完成，結果在影片上方。')
       } catch (error) {
@@ -175,7 +175,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const picking = corners && corners.length < 4
     return jsxs('div', { children: [
       jsx('h3', { children: '單人步法分析' }),
-      jsx('p', { children: startUs === null ? '缺少對時，無法分析。' : trips.length < 6 ? '影片中的指令只有 ' + trips.length + ' 趟，至少要 6 趟。' : '找出這場最需要改善的一件事' + (all.length > MAX_TRIPS ? '，只分析前 ' + MAX_TRIPS + ' 趟' : '') + '。分析可能需要幾分鐘。建議每 4 秒以上出一題，手機架在底線後方。' }),
+      jsx('p', { children: startUs === null ? '缺少對時，無法分析。' : trips.length < 6 ? '影片中的指令只有 ' + trips.length + ' 趟，至少要 6 趟。' : '找出這場最需要改善的一件事' + (all.length > MAX_TRIPS ? '，只分析前 ' + MAX_TRIPS + ' 趟' : '') + '。分析可能需要幾分鐘。建議每 4 秒以上出一題，手機架在球網另一側、面向自己最方便。' }),
       jsx('canvas', { ref: picture, hidden: !corners, onClick: tap, style: { width: '100%', maxWidth: 710, cursor: picking ? 'crosshair' : 'default' } }),
       picking && jsxs('p', { role: 'status', children: ['請點 ', corners.length + 1, '/4：', CORNERS[corners.length].name] }),
       jsxs('div', { className: 'vr-row', children: [

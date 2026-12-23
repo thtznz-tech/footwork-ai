@@ -2,12 +2,12 @@
 // 點位順序與網站相同：左右髖、膝、踝、跟、趾，各為 [x, y, 可見度]，x 與 y 是畫面比例。
 import { median } from './extras.js'
 
-// 標球場時依序點選的位置；座標為公尺，原點在球網中央。
+// 標球場時依序點選的位置；座標為公尺，原點在球網中央。手機在哪一側都能用，左右相反不影響距離。
 export const CORNERS = [
-  { name: '左邊單打邊線與前發球線的交點', metres: [-2.59, 1.98] },
-  { name: '右邊單打邊線與前發球線的交點', metres: [2.59, 1.98] },
-  { name: '右邊單打邊線與底線的交點', metres: [2.59, 6.7] },
-  { name: '左邊單打邊線與底線的交點', metres: [-2.59, 6.7] },
+  { name: '畫面左邊的單打邊線與前發球線交點', metres: [-2.59, 1.98] },
+  { name: '畫面右邊的單打邊線與前發球線交點', metres: [2.59, 1.98] },
+  { name: '畫面右邊的單打邊線與底線交點', metres: [2.59, 6.7] },
+  { name: '畫面左邊的單打邊線與底線交點', metres: [-2.59, 6.7] },
 ]
 
 // 由四個球場角落（畫面比例 → 公尺）求地面轉換。
@@ -52,7 +52,18 @@ export function feetCrossed(p, aspect) {
   return Math.abs(hips) > leg * .1 && hips * feet < 0
 }
 
-export function analyseSolo(frames, cues, { map, aspect, endMs }) {
+// 語音唸到第二個字（左前、右中）才知道往哪跑，所以從唸完三分之二起算反應時間。
+// 沒有量到唸了多久時，用一般語音的 0.7 秒。
+export const knownAfter = task => task.voice ? (task.said ?? 700_000) / 1000 * 2 / 3 : 0
+
+// 計時報告：反應和到位都扣掉還聽不出方向的時間
+export function fromKnown(row, task) {
+  const cut = value => value === null ? null : Math.max(0, value - knownAfter(task) / 1000)
+  return { ...row, reaction: cut(row.reaction), arrival: cut(row.arrival) }
+}
+
+// known：每個指令發出後，過多久才知道方向（毫秒）
+export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
   if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
   const ground = map ?? legMap(frames, aspect)
   const raw = frames.map(({ t, points: p }) => ({ t, at: ground([(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]), cross: feetCrossed(p, aspect) }))
@@ -63,9 +74,10 @@ export function analyseSolo(frames, cues, { map, aspect, endMs }) {
     for (let j = i + 1; j < raw.length && raw[j].t - t <= 100; j++) near.push(raw[j])
     return { t, x: median(near.map(n => n.at[0])), y: median(near.map(n => n.at[1])), cross }
   })
-  const first = path.filter(p => Math.abs(p.t - cues[0]) < 300)
-  if (first.length < 2) throw Error('第一個指令前後沒有拍到雙腳。')
-  const base = [median(first.map(p => p.x)), median(first.map(p => p.y))]
+  // 中心取每次指令當下位置的中位數；只看第一題的話，還沒站好就會整場誤判
+  const waits = path.filter(p => cues.some(cue => Math.abs(p.t - cue) < 300))
+  if (waits.length < 2) throw Error('指令發出時沒有拍到雙腳。')
+  const base = [median(waits.map(p => p.x)), median(waits.map(p => p.y))]
   const trips = cues.map((cue, i) => {
     const end = cues[i + 1] ?? endMs, seen = path.filter(p => p.t >= cue && p.t < end)
     if (seen.length < (end - cue) / 200) return { ok: false }
@@ -84,7 +96,7 @@ export function analyseSolo(frames, cues, { map, aspect, endMs }) {
     let crosses = 0
     for (let j = 1; j < seen.length; j++) if (seen[j].cross && seen[j - 1].cross && !(seen[j - 2]?.cross)) crosses++
     return {
-      ok: true, start: seen[go].t - cue, travel: seen[arrive].t - seen[go].t,
+      ok: true, start: seen[go].t - cue - (known[i] ?? 0), travel: seen[arrive].t - seen[go].t,
       recover: back < 0 ? null : seen[back].t - seen[leave].t, offBase: median(home.slice(-3)), crosses,
     }
   })

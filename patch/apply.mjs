@@ -56,7 +56,7 @@ edit('代號用於區分個人紀錄，目標只調整報告重點。免登入�
   '代號用於區分個人紀錄，請避免填真名。目標會在報告中標出重點項目。資料只存在這個瀏覽器。')
 
 // ---- 報告 ----
-edit('recovery:jl(v,f(a)?a:null)}})}', 'recovery:jl(v,f(a)?a:null)}}).filter(z=>!r.tasks[z.index-1].void)}')
+edit('recovery:jl(v,f(a)?a:null)}})}', 'recovery:jl(v,f(a)?a:null)}}).filter(z=>!r.tasks[z.index-1].void).map(z=>FX.fromKnown(z,r.tasks[z.index-1]))}')
 edit('function Sz({session:r,history:e}){', 'function Sz({session:r,history:e,profile:fwP}){')
 edit('E.jsx("span",{children:r.participant}),E.jsxs("small",{children:[new Date(r.created)',
   'E.jsx("span",{children:r.participant+(fwP.hand==="未指定"?"":" · 慣用"+fwP.hand)}),E.jsxs("small",{children:[new Date(r.created)')
@@ -68,7 +68,7 @@ edit('f?E.jsxs("p",{children:["上場為同一選手',
 edit('E.jsx(Sz,{session:J,history:I})', 'E.jsx(Sz,{session:J,history:I,profile:k})')
 
 // ---- 紀錄保護 ----
-edit('o>0&&i.tasks[o-1].returned===null||a.edits!==void 0', 'o>0&&i.tasks[o-1].returned===null&&i.auto!==!0||a.void!==void 0&&typeof a.void!="boolean"||a.edits!==void 0')
+edit('o>0&&i.tasks[o-1].returned===null||a.edits!==void 0', 'o>0&&i.tasks[o-1].returned===null&&i.auto!==!0||a.void!==void 0&&typeof a.void!="boolean"||a.said!==void 0&&!(Number.isSafeInteger(a.said)&&a.said>0)||a.edits!==void 0')
 edit('function wD(){const r=localStorage.getItem(yD);return r?jy(JSON.parse(r)):_D()}', 'function wD(){return FX.loadJournal(jy,_D)}')
 edit('Az),t.click()}', 'Az),t.click(),FX.markBackup()}')
 edit('try{n(wD()),a(!0)}',
@@ -91,7 +91,7 @@ edit('function K(J){const ae=us(),se=[...J.tasks],Me=se.at(-1),_e=!Me||Me.return
 edit('const xe=wn[J.mode==="隨機六點"?Math.floor(Math.random()*wn.length):se.length%wn.length];', 'const xe=J.mode==="隨機六點"?FX.nextRandom(wn,se):wn[se.length%wn.length];')
 edit('if(Q({...J,tasks:se,updated:ae}),_e', 'if(Q({...J,tasks:se,updated:ae,...fwForce?{auto:!0}:{}}),_e')
 edit('xe.onerror=pt=>c("語音無法播放，請看場區指示。"+pt.error),window.speechSynthesis.speak(xe)}',
-  'xe.onerror=pt=>{["canceled","interrupted"].includes(pt.error)||c("語音無法播放，請看場區指示。"+pt.error)},xe.onstart=()=>{try{const z=FX.moveCue(fwT.current.sessions.find(y=>y.id===J.id),se.length,us());z&&Q(z)}catch(pt){c("無法記錄語音時間 · "+vg(pt))}},(window.speechSynthesis.speaking||window.speechSynthesis.pending)&&window.speechSynthesis.cancel(),window.speechSynthesis.speak(xe)}')
+  'xe.onerror=pt=>{["canceled","interrupted"].includes(pt.error)||c("語音無法播放，請看場區指示。"+pt.error)},xe.onstart=()=>{try{const z=FX.moveCue(fwT.current.sessions.find(y=>y.id===J.id),se.length,us());z&&Q(z)}catch(pt){c("無法記錄語音時間 · "+vg(pt))}},xe.onend=()=>{try{const z=FX.endCue(fwT.current.sessions.find(y=>y.id===J.id),se.length,us());z&&Q(z)}catch(pt){c("無法記錄語音時間 · "+vg(pt))}},(window.speechSynthesis.speaking||window.speechSynthesis.pending)&&window.speechSynthesis.cancel(),window.speechSynthesis.speak(xe)}')
 edit('function F(J){const ae=', 'function F(J){J=fwT.current.sessions.find(z=>z.id===J.id),fwSetRun(!1);const ae=')
 edit('ae.tasks.filter(se=>se.returned!==null).length', 'FX.tripCount(ae)')
 edit('E.jsx(mz,{sid:J.id',
@@ -147,6 +147,10 @@ edit('J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),', '')
 edit('children:ae?"訓練報告":"訓練複核"}),', 'children:ae?"訓練報告":"訓練複核"}),J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),')
 edit('children:"人工計時摘要"', 'children:"計時"')
 edit('["已完成 ",J.tasks.filter(se=>se.returned!==null).length," 趟。', '["共 ",FX.tripCount(J)," 趟。')
+edit('反應從指令算到啟動，', '反應從聽出方向算到啟動，')
+// 紀錄清單直接看得到每場的重點，方便和自己比
+edit('" 趟"]}),E.jsx("small",{children:new Date(ae.created)', '" 趟"]}),ae.solo&&ae.solo.problem&&E.jsx("small",{children:"重點："+FX.FLAG_NAMES[ae.solo.problem]}),E.jsx("small",{children:new Date(ae.created)')
+edit('半場請橫放，確認四角與雙腳入鏡。', '請橫放、離地 1.2 公尺以上，整個半場和雙腳都要入鏡。')
 // 單人練習沒有人工計時，不要顯示一整張空表
 edit('t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a', 't.length&&r.auto&&t.every(p=>p.reaction===null)?E.jsxs("p",{children:["這場由系統自動出題，沒有人工計時。",r.solo?"步法結果在最上面。":"往下到「影片」按「分析步法」，就能看到結果。"]}):t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a')
 const css = read('patch/theme.css')

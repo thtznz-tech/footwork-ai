@@ -94,6 +94,14 @@ button.point { min-height: 44px; text-decoration: underline; text-underline-offs
 .live .court { width: min(100%, 34vh * 7 / 7.6, 420px) }
 .live .field-action { margin-top: 16px; min-height: 72px; font-size: 1.375rem }
 
+/* 自動出題時整個螢幕只留方向，站在球場上也看得到 */
+.live.running { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); background: var(--mat); color: #fff }
+.running .cue { flex: 1; display: grid; place-items: center; margin: 0; font-size: min(30vw, 62vh); line-height: 1; text-align: center }
+.running .cue.idle { font-size: min(8vw, 20vh); white-space: normal }
+.running .court, .running .row { display: none }
+.running .court-foot { margin: 0 }
+.running .field-action { margin-top: 8px; min-height: 56px; background: #fff; border-color: #fff; color: var(--mat-dark) }
+
 /* 相機與影片 */
 .cam-screen { position: relative; max-width: 710px; margin: auto; overflow: hidden; background: #000 }
 .cam-screen canvas { display: block; width: 100%; max-height: 58vh; object-fit: contain }

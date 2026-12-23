@@ -58,6 +58,13 @@ export function moveCue(session, taskId, now) {
   return { ...session, updated: now, tasks: [...session.tasks.slice(0, -1), { ...last, cue: now, voice: true }] }
 }
 
+// 語音唸完時，記下這題唸了多久（微秒）。
+export function endCue(session, taskId, now) {
+  const task = session?.tasks.find(item => item.id === taskId)
+  if (!task?.voice || task.said !== undefined || now <= task.cue) return
+  return { ...session, tasks: session.tasks.map(item => item === task ? { ...task, said: now - task.cue } : item) }
+}
+
 // ---- 紀錄保護 ----
 
 export function salvage(data, validate) {

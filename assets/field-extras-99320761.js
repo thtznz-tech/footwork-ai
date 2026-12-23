@@ -58,6 +58,13 @@ export function moveCue(session, taskId, now) {
   return { ...session, updated: now, tasks: [...session.tasks.slice(0, -1), { ...last, cue: now, voice: true }] }
 }
 
+// 語音唸完時，記下這題唸了多久（微秒）。
+export function endCue(session, taskId, now) {
+  const task = session?.tasks.find(item => item.id === taskId)
+  if (!task?.voice || task.said !== undefined || now <= task.cue) return
+  return { ...session, tasks: session.tasks.map(item => item === task ? { ...task, said: now - task.cue } : item) }
+}
+
 // ---- 紀錄保護 ----
 
 export function salvage(data, validate) {
@@ -293,12 +300,12 @@ if (typeof navigator !== 'undefined' && navigator.serviceWorker && globalThis.is
 // 單人六點練習分析：由指令時間與下肢點位，找出每趟的時間與最需要改善的一件事。
 // 點位順序與網站相同：左右髖、膝、踝、跟、趾，各為 [x, y, 可見度]，x 與 y 是畫面比例。
 
-// 標球場時依序點選的位置；座標為公尺，原點在球網中央。
+// 標球場時依序點選的位置；座標為公尺，原點在球網中央。手機在哪一側都能用，左右相反不影響距離。
 export const CORNERS = [
-  { name: '左邊單打邊線與前發球線的交點', metres: [-2.59, 1.98] },
-  { name: '右邊單打邊線與前發球線的交點', metres: [2.59, 1.98] },
-  { name: '右邊單打邊線與底線的交點', metres: [2.59, 6.7] },
-  { name: '左邊單打邊線與底線的交點', metres: [-2.59, 6.7] },
+  { name: '畫面左邊的單打邊線與前發球線交點', metres: [-2.59, 1.98] },
+  { name: '畫面右邊的單打邊線與前發球線交點', metres: [2.59, 1.98] },
+  { name: '畫面右邊的單打邊線與底線交點', metres: [2.59, 6.7] },
+  { name: '畫面左邊的單打邊線與底線交點', metres: [-2.59, 6.7] },
 ]
 
 // 由四個球場角落（畫面比例 → 公尺）求地面轉換。
@@ -343,7 +350,18 @@ export function feetCrossed(p, aspect) {
   return Math.abs(hips) > leg * .1 && hips * feet < 0
 }
 
-export function analyseSolo(frames, cues, { map, aspect, endMs }) {
+// 語音唸到第二個字（左前、右中）才知道往哪跑，所以從唸完三分之二起算反應時間。
+// 沒有量到唸了多久時，用一般語音的 0.7 秒。
+export const knownAfter = task => task.voice ? (task.said ?? 700_000) / 1000 * 2 / 3 : 0
+
+// 計時報告：反應和到位都扣掉還聽不出方向的時間
+export function fromKnown(row, task) {
+  const cut = value => value === null ? null : Math.max(0, value - knownAfter(task) / 1000)
+  return { ...row, reaction: cut(row.reaction), arrival: cut(row.arrival) }
+}
+
+// known：每個指令發出後，過多久才知道方向（毫秒）
+export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
   if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
   const ground = map ?? legMap(frames, aspect)
   const raw = frames.map(({ t, points: p }) => ({ t, at: ground([(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]), cross: feetCrossed(p, aspect) }))
@@ -354,9 +372,10 @@ export function analyseSolo(frames, cues, { map, aspect, endMs }) {
     for (let j = i + 1; j < raw.length && raw[j].t - t <= 100; j++) near.push(raw[j])
     return { t, x: median(near.map(n => n.at[0])), y: median(near.map(n => n.at[1])), cross }
   })
-  const first = path.filter(p => Math.abs(p.t - cues[0]) < 300)
-  if (first.length < 2) throw Error('第一個指令前後沒有拍到雙腳。')
-  const base = [median(first.map(p => p.x)), median(first.map(p => p.y))]
+  // 中心取每次指令當下位置的中位數；只看第一題的話，還沒站好就會整場誤判
+  const waits = path.filter(p => cues.some(cue => Math.abs(p.t - cue) < 300))
+  if (waits.length < 2) throw Error('指令發出時沒有拍到雙腳。')
+  const base = [median(waits.map(p => p.x)), median(waits.map(p => p.y))]
   const trips = cues.map((cue, i) => {
     const end = cues[i + 1] ?? endMs, seen = path.filter(p => p.t >= cue && p.t < end)
     if (seen.length < (end - cue) / 200) return { ok: false }
@@ -375,7 +394,7 @@ export function analyseSolo(frames, cues, { map, aspect, endMs }) {
     let crosses = 0
     for (let j = 1; j < seen.length; j++) if (seen[j].cross && seen[j - 1].cross && !(seen[j - 2]?.cross)) crosses++
     return {
-      ok: true, start: seen[go].t - cue, travel: seen[arrive].t - seen[go].t,
+      ok: true, start: seen[go].t - cue - (known[i] ?? 0), travel: seen[arrive].t - seen[go].t,
       recover: back < 0 ? null : seen[back].t - seen[leave].t, offBase: median(home.slice(-3)), crosses,
     }
   })
@@ -536,7 +555,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const [state, setState] = React.useState(''), [busy, setBusy] = React.useState(false), [corners, setCorners] = React.useState(null)
     const run = React.useRef(0), picture = React.useRef(null)
     React.useEffect(() => () => { run.current++ }, [])
-    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
     async function mark() {
@@ -575,7 +594,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
         if (clip.full && live.length / (endMs - cues[0]) * 1000 < ENOUGH_FPS)
           frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
         if (stopped()) return
-        const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs })
+        const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs, known: trips.map(trip => trip.known) })
         await onSave(summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void)))
         setState('分析完成，結果在影片上方。')
       } catch (error) {
@@ -592,7 +611,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     const picking = corners && corners.length < 4
     return jsxs('div', { children: [
       jsx('h3', { children: '單人步法分析' }),
-      jsx('p', { children: startUs === null ? '缺少對時，無法分析。' : trips.length < 6 ? '影片中的指令只有 ' + trips.length + ' 趟，至少要 6 趟。' : '找出這場最需要改善的一件事' + (all.length > MAX_TRIPS ? '，只分析前 ' + MAX_TRIPS + ' 趟' : '') + '。分析可能需要幾分鐘。建議每 4 秒以上出一題，手機架在底線後方。' }),
+      jsx('p', { children: startUs === null ? '缺少對時，無法分析。' : trips.length < 6 ? '影片中的指令只有 ' + trips.length + ' 趟，至少要 6 趟。' : '找出這場最需要改善的一件事' + (all.length > MAX_TRIPS ? '，只分析前 ' + MAX_TRIPS + ' 趟' : '') + '。分析可能需要幾分鐘。建議每 4 秒以上出一題，手機架在球網另一側、面向自己最方便。' }),
       jsx('canvas', { ref: picture, hidden: !corners, onClick: tap, style: { width: '100%', maxWidth: 710, cursor: picking ? 'crosshair' : 'default' } }),
       picking && jsxs('p', { role: 'status', children: ['請點 ', corners.length + 1, '/4：', CORNERS[corners.length].name] }),
       jsxs('div', { className: 'vr-row', children: [
@@ -629,15 +648,16 @@ export function thirdStomp(steps) {
   throw Error('找不到對時用的踏地。請在開始錄影後，用同一隻腳連續用力踏三下。')
 }
 
-// trips：{ id, cue }，cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
+// trips：{ id, cue, known }，known 是多久後才聽得出方向；cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
 export function sensorSummary(steps, offset, trips, endMs) {
   const at = steps.map(({ t, foot }) => ({ t: t + offset, foot }))
   const lastEnd = lastTripEnd(trips.map(trip => trip.cue), endMs)
-  return { trips: trips.map(({ id, cue }, i) => {
+  return { trips: trips.map(({ id, cue, known = 0 }, i) => {
     const own = at.filter(step => step.t >= cue && step.t < (trips[i + 1]?.cue ?? lastEnd))
     // 每秒最多幾步：任一秒內的最大步數
     const fastest = Math.max(0, ...own.map(from => own.filter(step => step.t >= from.t && step.t < from.t + 1000).length))
-    return { id, first: own.length ? Math.round(own[0].t - cue) : null, left: own.filter(step => step.foot === 'LEFT').length, right: own.filter(step => step.foot === 'RIGHT').length, fastest }
+    const first = own.find(step => step.t >= cue + known)
+    return { id, first: first ? Math.round(first.t - cue - known) : null, left: own.filter(step => step.foot === 'LEFT').length, right: own.filter(step => step.foot === 'RIGHT').length, fastest }
   }) }
 }
 
@@ -661,13 +681,13 @@ export function sensorUI(React, { jsx, jsxs }) {
           jsx('td', { children: row.fastest ? '每秒 ' + row.fastest + ' 步' : '—' }),
         ] }, row.id)) }),
       ] }),
-      jsx('small', { children: '「第一步」是聽到指令後，第一次有腳落地的時間。試用功能，步數請先和慢動作影片核對。' }),
+      jsx('small', { children: '「第一步」是聽出方向後，第一次有腳落地的時間。試用功能，步數請先和慢動作影片核對。' }),
     ] })
   }
 
   function Panel({ tasks, startUs, durationMs, currentMs, onSave }) {
     const [steps, setSteps] = React.useState(null), [state, setState] = React.useState('')
-    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3 })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     if (!tasks.length) return null
     async function choose(event) {
       const file = event.target.files?.[0]
