@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import * as FX from './extras.js'
 import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, usualPace, validSolo } from './solo.js'
-import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
+import { readSteps, sensorSummary, thirdStomps, validSensor } from './sensor.js'
 import { framesOf } from './solo-ui.js'
 import { evaluate } from './solo-sim.mjs'
 
@@ -115,8 +115,10 @@ test('感測器紀錄：認出三下踏地、對時、分趟', () => {
   const run = [8500, 8700, 8900, 9100, 12700].map((t, i) => ({ t, foot: i % 2 ? 'RIGHT' : 'LEFT' }))
   const file = steps => JSON.stringify({ type: 'footwork-esp32', version: 1, durationMs: 15000, steps })
   const steps = readSteps(file([...walk, ...stomp, ...run]))
-  assert.equal(thirdStomp(steps), 5200)
-  assert.throws(() => thirdStomp(walk), /踏三下/)
+  assert.deepEqual(thirdStomps(steps), [5200])
+  // 同一份紀錄連練兩組，兩次踏地都要找到
+  assert.deepEqual(thirdStomps([...steps, ...steps.map(step => ({ ...step, t: step.t + 60000 }))]), [5200, 65200])
+  assert.throws(() => thirdStomps(walk), /踏三下/)
   // 影片中第三下在 2200 ms，所以感測器時間要減 3000
   const summary = sensorSummary(steps, 2200 - 5200, [{ id: 1, cue: 5000 }, { id: 2, cue: 9000 }], 12000)
   assert.deepEqual(summary.trips, [{ id: 1, first: 500, left: 2, right: 2, fastest: 4 }, { id: 2, first: 700, left: 1, right: 0, fastest: 1 }])

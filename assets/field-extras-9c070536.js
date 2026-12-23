@@ -668,13 +668,16 @@ export function readSteps(text) {
   return data.steps.map(({ t, foot }) => ({ t, foot })).sort((a, b) => a.t - b.t)
 }
 
-// 走路和跑步一定左右交替，所以同一隻腳連續三下、間隔 0.25 到 1.5 秒，就是對時用的踏地。回傳第三下。
-export function thirdStomp(steps) {
+// 走路和跑步一定左右交替，所以同一隻腳連續三下、間隔 0.25 到 1.5 秒，就是對時用的踏地。
+// 一份紀錄可能連練好幾組，每組各踏一次，所以回傳每一次的第三下。
+export function thirdStomps(steps) {
+  const found = []
   for (let i = 2; i < steps.length; i++) {
     const [a, b, c] = steps.slice(i - 2, i + 1)
     const even = [b.t - a.t, c.t - b.t].every(gap => gap >= 250 && gap <= 1500)
-    if (even && a.foot === b.foot && b.foot === c.foot && steps[i + 1]?.foot !== c.foot) return c.t
+    if (even && a.foot === b.foot && b.foot === c.foot && steps[i + 1]?.foot !== c.foot) found.push(c.t)
   }
+  if (found.length) return found
   throw Error('找不到對時用的踏地。請在開始錄影後，用同一隻腳連續用力踏三下。')
 }
 
@@ -716,7 +719,7 @@ export function sensorUI(React, { jsx, jsxs }) {
   }
 
   function Panel({ mode, tasks, startUs, durationMs, currentMs, onSave }) {
-    const [steps, setSteps] = React.useState(null), [state, setState] = React.useState('')
+    const [steps, setSteps] = React.useState(null), [state, setState] = React.useState(''), [pick, setPick] = React.useState(0)
     const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     if (!tasks.length) return null
     async function choose(event) {
@@ -727,14 +730,17 @@ export function sensorUI(React, { jsx, jsxs }) {
       try {
         if (file.size > 1e6) throw Error('檔案太大，請選接收器下載的 footwork-steps.json。')
         const read = readSteps(await file.text())
-        thirdStomp(read)
+        const found = thirdStomps(read)
         setSteps(read)
-        setState('讀到 ' + read.length + ' 步，也找到三下踏地。請把下方影片停在第三下踩到地面的畫面，再按「就是這個畫面」。')
+        setPick(found.length - 1)
+        setState('讀到 ' + read.length + ' 步，也找到三下踏地。' + (found.length > 1 ? '這份紀錄有 ' + found.length + ' 次踏地，請先選這段影片是哪一次。' : '') + '請把下方影片停在第三下踩到地面的畫面，再按「就是這個畫面」。')
       } catch (error) { setState(error.message) }
     }
     async function align() {
       try {
-        await onSave(sensorSummary(steps, currentMs - thirdStomp(steps), trips, durationMs))
+        const sensor = sensorSummary(steps, currentMs - thirdStomps(steps)[pick], trips, durationMs)
+        if (!sensor.trips.some(trip => trip.left + trip.right)) throw Error('對時後，出題期間沒有任何腳步。請確認選的踏地和影片畫面。')
+        await onSave(sensor)
         setSteps(null)
         setState('已對好時間，結果在影片上方。')
       } catch (error) { setState('無法儲存 · ' + error.message) }
@@ -745,6 +751,7 @@ export function sensorUI(React, { jsx, jsxs }) {
         jsxs('p', { children: ['連上接收器 Wi-Fi 後，到 ', jsx('a', { href: 'http://192.168.4.1', target: '_blank', rel: 'noreferrer', children: '接收器頁面' }), ' 下載這次的腳步紀錄，再從這裡匯入。'] }),
         jsxs('label', { children: ['匯入腳步紀錄', jsx('input', { type: 'file', accept: '.json,application/json', onChange: choose })] }),
       ] }) : jsx('p', { children: startUs === null ? '缺少對時，無法匯入。' : '影片中沒有指令，無法分趟。' }),
+      steps && thirdStomps(steps).length > 1 && jsxs('label', { children: ['這段影片是哪一次踏地', jsx('select', { value: pick, onChange: event => setPick(+event.target.value), children: thirdStomps(steps).map((t, i) => jsxs('option', { value: i, children: ['第 ', i + 1, ' 次（開始記錄後 ', Math.floor(t / 60000), ' 分 ', Math.floor(t / 1000) % 60, ' 秒）'] }, t)) })] }),
       steps && jsxs('button', { className: 'primary', style: { width: 'auto' }, onClick: align, children: ['就是這個畫面（', (currentMs / 1000).toFixed(2), ' 秒）'] }),
       state && jsx('p', { role: 'status', children: state }),
     ] })
