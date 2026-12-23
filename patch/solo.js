@@ -54,11 +54,12 @@ export function feetCrossed(p, aspect) {
 
 // 語音唸到第二個字（左前、右中）才知道往哪跑，所以從唸完三分之二起算反應時間。
 // 沒有量到唸了多久時，用一般語音的 0.7 秒。
-export const knownAfter = task => task.voice ? (task.said ?? 700_000) / 1000 * 2 / 3 : 0
+// 固定六點的順序本來就知道，不必扣。
+export const knownAfter = (task, mode) => task.voice && mode !== '固定六點' ? (task.said ?? 700_000) / 1000 * 2 / 3 : 0
 
 // 計時報告：反應和到位都扣掉還聽不出方向的時間
-export function fromKnown(row, task) {
-  const cut = value => value === null ? null : Math.max(0, value - knownAfter(task) / 1000)
+export function fromKnown(row, task, mode) {
+  const cut = value => value === null ? null : Math.max(0, value - knownAfter(task, mode) / 1000)
   return { ...row, reaction: cut(row.reaction), arrival: cut(row.arrival) }
 }
 
@@ -110,9 +111,9 @@ const START_LAG = 180
 export const LIMITS = { start: 1180, recover: 1500, offBase: .8, crosses: 2 }
 const SLOWER = { start: 250, recover: 300 }
 
-// 自己之前最多五場的平常速度；還沒有紀錄就回傳 undefined
+// 自己同模式最近五場的平常速度；還沒有紀錄就回傳 undefined
 export function usualPace(sessions, current) {
-  const past = sessions.filter(item => item.id !== current.id && item.created < current.created && item.solo?.pace).sort((a, b) => b.created - a.created).slice(0, 5)
+  const past = sessions.filter(item => item.id !== current.id && item.mode === current.mode && item.created < current.created && item.solo?.pace).sort((a, b) => b.created - a.created).slice(0, 5)
   return past.length ? { start: median(past.map(item => item.solo.pace.start)), recover: median(past.map(item => item.solo.pace.recover)) } : undefined
 }
 

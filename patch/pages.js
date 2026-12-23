@@ -33,10 +33,10 @@ function de(J) {
   const toggle = () => { if (!fwRun && g && window.speechSynthesis) { const z = new SpeechSynthesisUtterance("準備"); z.lang = "zh-TW"; window.speechSynthesis.speak(z) } fwSetRun(!fwRun) }
   return E.jsxs(E.Fragment, { children: [
     E.jsxs("section", { className: fwRun ? "live running" : "live", children: [
-      E.jsx("h1", { className: se ? "cue idle" : "cue", "aria-live": "polite", children: free ? "自由記錄" : fwRun && !J.tasks.length ? "走到中心，10 秒後出題" : se ? ae ? "回到中心，準備下一趟" : "先錄影，再開始出題" : ae.target }),
+      E.jsx("h1", { className: se ? "cue idle" : "cue", "aria-live": "polite", children: free ? "自由記錄" : fwRun && !J.tasks.length ? _ && !fwSeen ? "沒拍到你，請移到畫面中" : "走到中心，10 秒後出題" : se ? ae ? "回到中心，準備下一趟" : "先錄影，再開始出題" : ae.target }),
       !free && E.jsx(xm, { selected: ae == null ? void 0 : ae.target }),
       E.jsxs("div", { children: [
-        E.jsxs("div", { className: "court-foot", children: [E.jsx("span", { children: free ? J.participant : "第 " + J.tasks.length + " 趟" }), E.jsx(kz, { started: J.started })] }),
+        E.jsxs("div", { className: "court-foot", children: [E.jsx("span", { children: free ? J.participant : "第 " + J.tasks.length + " 趟" }), !free && !!fwAuto && fwRun && E.jsx("strong", { children: !_ ? "沒有錄影" : fwSeen ? "錄影中，有拍到腳" : "錄影中，沒拍到腳" }), E.jsx(kz, { started: J.started })] }),
         !free && (fwAuto ? E.jsx("button", { className: "primary field-action", "aria-pressed": fwRun, onClick: toggle, children: fwRun ? "暫停出題" : _ ? "開始出題（一組 12 題）" : "不錄影，直接出題" })
           : E.jsx("button", { className: "primary field-action", disabled: D, onClick: () => re(() => K(J)), children: se ? "出下一題" : bz[SC(ae)] })),
         E.jsxs("div", { className: "row", children: [
@@ -46,7 +46,7 @@ function de(J) {
         ] }),
       ] }),
     ] }),
-    E.jsx(nz, { facing: fwAuto && !free ? "user" : "environment", sid: J.id, participant: J.participant, source: _C, clockUs: us, // 開始錄影後，把畫面帶回上面的「開始出題」
+    E.jsx(nz, { onSeen: fwSetSeen, facing: fwAuto && !free ? "user" : "environment", sid: J.id, participant: J.participant, source: _C, clockUs: us, // 開始錄影後，把畫面帶回上面的「開始出題」
       onBusy: busy => { w(busy); busy && fwAuto && !free && window.scrollTo(0, 0) }, onSaved: () => M(Me => Me + 1) }, J.id),
   ] })
 }

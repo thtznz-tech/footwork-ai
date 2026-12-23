@@ -1,7 +1,7 @@
 // 由 patch/apply.mjs 填入檔名後輸出成 /sw.js
-const SHELL = 'footwork-shell-3c1a616b'
+const SHELL = 'footwork-shell-e42a0ef6'
 const VISION = 'footwork-vision-v1'
-const FILES = ["./","./manifest.webmanifest","./icon-192.png","./assets/field-extras-075cca1b.js","./assets/index-182c788f.js","./assets/index-40a0522d.css","./assets/pose.worker-87618f3d.js"]
+const FILES = ["./","./manifest.webmanifest","./icon-192.png","./assets/field-extras-b41cf692.js","./assets/index-40a0522d.css","./assets/index-492c4739.js","./assets/pose.worker-87618f3d.js"]
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()))
@@ -22,12 +22,19 @@ async function refreshVision(request, cached) {
   if (fresh.ok) await (await caches.open(VISION)).put(request.url, fresh)
 }
 
+// 有網路就拿最新首頁，發布新版不會被舊快取卡住。
+// 連著接收器或訊號很差的 Wi-Fi 時，網路不會報錯只會一直等，所以 3 秒沒回應就用離線版。
+async function openPage(request) {
+  const saved = await caches.match('./')
+  if (!saved) return fetch(request)
+  return Promise.race([fetch(request).catch(() => saved), new Promise(resolve => setTimeout(resolve, 3000, saved))])
+}
+
 self.addEventListener('fetch', event => {
   const { request } = event, url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(registration.scope)) return
   if (request.mode === 'navigate') {
-    // 有網路就拿最新首頁，發布新版不會被舊快取卡住。
-    event.respondWith(fetch(request).catch(async () => (await caches.match('./')) ?? Response.error()))
+    event.respondWith(openPage(request))
   } else if (url.pathname.includes('/vision/')) {
     const cached = caches.open(VISION).then(cache => cache.match(request.url))
     event.respondWith(cached.then(hit => hit ?? fetch(request)))

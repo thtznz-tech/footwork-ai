@@ -1,6 +1,8 @@
 // node --test patch/test.mjs
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import vm from 'node:vm'
 import * as FX from './extras.js'
 import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, usualPace, validSolo } from './solo.js'
 import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
@@ -202,4 +204,19 @@ test('啟動快慢跟自己比，天生較慢的人不會被冤枉', () => {
   const past = (id, created, start) => ({ id, created, solo: { pace: { start, recover: 500 } } })
   assert.deepEqual(usualPace([past('a', 1, 600), past('b', 2, 700), past('c', 9, 100)], { id: 'x', created: 5 }), { start: 700, recover: 500 })
   assert.equal(usualPace([], { id: 'x', created: 5 }), undefined)
+  assert.equal(usualPace([{ ...past('a', 1, 600), mode: '固定六點' }], { id: 'x', created: 5, mode: '隨機六點' }), undefined)
+  assert.equal(knownAfter({ voice: true }, '固定六點'), 0)
+})
+
+test('Wi-Fi 沒有網路時，3 秒後改用離線版', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let network
+  const world = { self: { addEventListener() {} }, setTimeout, caches: { match: async () => 'saved' }, fetch: () => network }
+  const openPage = vm.runInNewContext(readFileSync(new URL('sw.js', import.meta.url), 'utf8').replace('__FILES__', '[]') + ';openPage', world)
+  const settle = async promise => { for (let i = 0; i < 9; i++) await null; t.mock.timers.tick(3000); return promise }
+  network = new Promise(() => {}); assert.equal(await settle(openPage('/')), 'saved')
+  network = Promise.reject(Error('offline')); assert.equal(await settle(openPage('/')), 'saved')
+  network = Promise.resolve('fresh'); assert.equal(await settle(openPage('/')), 'fresh')
+  world.caches.match = async () => undefined
+  assert.equal(await settle(openPage('/')), 'fresh')
 })

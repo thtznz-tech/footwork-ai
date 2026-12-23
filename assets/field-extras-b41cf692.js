@@ -352,11 +352,12 @@ export function feetCrossed(p, aspect) {
 
 // 語音唸到第二個字（左前、右中）才知道往哪跑，所以從唸完三分之二起算反應時間。
 // 沒有量到唸了多久時，用一般語音的 0.7 秒。
-export const knownAfter = task => task.voice ? (task.said ?? 700_000) / 1000 * 2 / 3 : 0
+// 固定六點的順序本來就知道，不必扣。
+export const knownAfter = (task, mode) => task.voice && mode !== '固定六點' ? (task.said ?? 700_000) / 1000 * 2 / 3 : 0
 
 // 計時報告：反應和到位都扣掉還聽不出方向的時間
-export function fromKnown(row, task) {
-  const cut = value => value === null ? null : Math.max(0, value - knownAfter(task) / 1000)
+export function fromKnown(row, task, mode) {
+  const cut = value => value === null ? null : Math.max(0, value - knownAfter(task, mode) / 1000)
   return { ...row, reaction: cut(row.reaction), arrival: cut(row.arrival) }
 }
 
@@ -408,9 +409,9 @@ const START_LAG = 180
 export const LIMITS = { start: 1180, recover: 1500, offBase: .8, crosses: 2 }
 const SLOWER = { start: 250, recover: 300 }
 
-// 自己之前最多五場的平常速度；還沒有紀錄就回傳 undefined
+// 自己同模式最近五場的平常速度；還沒有紀錄就回傳 undefined
 export function usualPace(sessions, current) {
-  const past = sessions.filter(item => item.id !== current.id && item.created < current.created && item.solo?.pace).sort((a, b) => b.created - a.created).slice(0, 5)
+  const past = sessions.filter(item => item.id !== current.id && item.mode === current.mode && item.created < current.created && item.solo?.pace).sort((a, b) => b.created - a.created).slice(0, 5)
   return past.length ? { start: median(past.map(item => item.solo.pace.start)), recover: median(past.map(item => item.solo.pace.recover)) } : undefined
 }
 
@@ -565,7 +566,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       jsx('h2', { children: enoughTrips(result) ? '最需要改善的一件事' : '這次無法判斷' }),
       jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
-      result.pace && jsxs('p', { children: ['聽出方向後，平均約 ', startSeconds(result), ' 秒啟動。', result.first ? '這是第一場，先當作你的基準，之後會跟自己比快慢。' : ''] }),
+      result.pace && jsxs('p', { children: ['聽出方向後，平均約 ', startSeconds(result), ' 秒啟動。', result.first ? '這是第一場，先當作你的基準，之後會跟自己同模式的場次比快慢。' : ''] }),
       flagged.length > 0 && jsxs('details', { children: [
         jsx('summary', { children: '建議回看的趟次' }),
         flagged.map(trip => jsxs('div', { className: 'item', children: ['第 ' + trip.id + ' 趟', jsx('small', { children: trip.flags.map(flag => FLAG_NAMES[flag]).join('、') })] }, trip.id)),
@@ -574,11 +575,11 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     ] })
   }
 
-  function Panel({ usual, clip, url, tasks, startUs, durationMs, onSave }) {
+  function Panel({ mode, usual, clip, url, tasks, startUs, durationMs, onSave }) {
     const [state, setState] = React.useState(''), [busy, setBusy] = React.useState(false), [corners, setCorners] = React.useState(null)
     const run = React.useRef(0), picture = React.useRef(null)
     React.useEffect(() => () => { run.current++ }, [])
-    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
     async function mark() {
@@ -708,9 +709,9 @@ export function sensorUI(React, { jsx, jsxs }) {
     ] })
   }
 
-  function Panel({ tasks, startUs, durationMs, currentMs, onSave }) {
+  function Panel({ mode, tasks, startUs, durationMs, currentMs, onSave }) {
     const [steps, setSteps] = React.useState(null), [state, setState] = React.useState('')
-    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     if (!tasks.length) return null
     async function choose(event) {
       const file = event.target.files?.[0]

@@ -107,7 +107,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       jsx('h2', { children: enoughTrips(result) ? '最需要改善的一件事' : '這次無法判斷' }),
       jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
-      result.pace && jsxs('p', { children: ['聽出方向後，平均約 ', startSeconds(result), ' 秒啟動。', result.first ? '這是第一場，先當作你的基準，之後會跟自己比快慢。' : ''] }),
+      result.pace && jsxs('p', { children: ['聽出方向後，平均約 ', startSeconds(result), ' 秒啟動。', result.first ? '這是第一場，先當作你的基準，之後會跟自己同模式的場次比快慢。' : ''] }),
       flagged.length > 0 && jsxs('details', { children: [
         jsx('summary', { children: '建議回看的趟次' }),
         flagged.map(trip => jsxs('div', { className: 'item', children: ['第 ' + trip.id + ' 趟', jsx('small', { children: trip.flags.map(flag => FLAG_NAMES[flag]).join('、') })] }, trip.id)),
@@ -116,11 +116,11 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     ] })
   }
 
-  function Panel({ usual, clip, url, tasks, startUs, durationMs, onSave }) {
+  function Panel({ mode, usual, clip, url, tasks, startUs, durationMs, onSave }) {
     const [state, setState] = React.useState(''), [busy, setBusy] = React.useState(false), [corners, setCorners] = React.useState(null)
     const run = React.useRef(0), picture = React.useRef(null)
     React.useEffect(() => () => { run.current++ }, [])
-    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
     async function mark() {

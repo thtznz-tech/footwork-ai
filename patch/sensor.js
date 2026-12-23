@@ -58,9 +58,9 @@ export function sensorUI(React, { jsx, jsxs }) {
     ] })
   }
 
-  function Panel({ tasks, startUs, durationMs, currentMs, onSave }) {
+  function Panel({ mode, tasks, startUs, durationMs, currentMs, onSave }) {
     const [steps, setSteps] = React.useState(null), [state, setState] = React.useState('')
-    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
+    const trips = startUs === null ? [] : tasks.map(task => ({ id: task.id, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     if (!tasks.length) return null
     async function choose(event) {
       const file = event.target.files?.[0]
