@@ -142,6 +142,18 @@ test('單人練習：趟數以出題數計算，一組十二題後自動停', t 
   const cancel = FX.runSet(4000, () => cues++, () => ended++)
   cancel(); t.mock.timers.tick(60000)
   assert.deepEqual([cues, ended], [12, 1])
+  // 沒拍到人：先提醒，拍到後才出題；一直沒拍到，提醒四次後照常開始
+  let lost = true, warned = 0
+  const late = FX.runSet(4000, () => cues++, () => ended++, () => lost, () => warned++)
+  t.mock.timers.tick(10000); assert.deepEqual([cues, warned], [12, 1])
+  lost = false; t.mock.timers.tick(5000); assert.deepEqual([cues, warned], [13, 1])
+  lost = true; t.mock.timers.tick(4000); assert.deepEqual([cues, warned], [14, 1])
+  late()
+  const never = FX.runSet(4000, () => cues++, () => ended++, () => true, () => warned++)
+  for (const ms of [10000, 5000, 5000, 5000]) t.mock.timers.tick(ms)
+  assert.deepEqual([cues, warned], [14, 5])
+  t.mock.timers.tick(5000); assert.deepEqual([cues, warned], [15, 5])
+  never()
 })
 
 test('有一趟沒有移動時只略過那一趟', () => {

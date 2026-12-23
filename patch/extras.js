@@ -32,9 +32,15 @@ export function tripCount(session) {
 }
 
 // 單人出題：先留時間走到中心，出滿一組就停。回傳取消函式。
+// 正在錄影卻沒拍到人（lost）時先不出題，每 5 秒提醒一次；提醒四次仍沒拍到就照常開始，免得光線不好時永遠卡住。
 export const SET_SIZE = 12, READY_MS = 10_000
-export function runSet(everyMs, cue, finish) {
-  let count = 0, timer = setTimeout(function next() {
+export function runSet(everyMs, cue, finish, lost = () => false, warn = () => {}) {
+  let count = 0, waits = 0, timer = setTimeout(function next() {
+    if (count === 0 && waits < 4 && lost()) {
+      waits++
+      timer = setTimeout(next, 5000)
+      return warn()
+    }
     if (count === SET_SIZE) return finish()
     count++
     timer = setTimeout(next, everyMs)

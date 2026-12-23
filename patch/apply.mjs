@@ -82,9 +82,9 @@ edit(':ce():null]})', ':ce():o?E.jsx("button",{onClick:FX.downloadRaw,children:"
 
 // ---- 計時 ----
 edit('[b,P]=ee.useState(""),k=t.profiles.find(',
-  '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(4),[fwRun,fwSetRun]=ee.useState(!1),[fwSeen,fwSetSeen]=ee.useState(!1),[fwOver,fwSetOver]=ee.useState(null),fwDone=ee.useRef(null),k=t.profiles.find(')
+  '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(4),[fwRun,fwSetRun]=ee.useState(!1),[fwSeen,fwSetSeen]=ee.useState(!1),[fwOver,fwSetOver]=ee.useState(null),fwDone=ee.useRef(null),fwLost=ee.useRef(!1),k=t.profiles.find(')
 edit('},[!!H]);',
-  '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id;return FX.runSet(fwAuto*1e3,()=>re(()=>K({id:fwId},!0)),()=>{fwSetRun(!1),fwDone.current=fwId,fwSetOver(fwId);if(g&&window.speechSynthesis){const z=new SpeechSynthesisUtterance("這組結束");z.lang="zh-TW",window.speechSynthesis.speak(z)}})},[H==null?void 0:H.id,fwRun,fwAuto]);')
+  '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),fwLost.current=!!_&&!fwSeen,ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id,fwSay=fwText=>{if(g&&window.speechSynthesis){const z=new SpeechSynthesisUtterance(fwText);z.lang="zh-TW",window.speechSynthesis.speak(z)}};return FX.runSet(fwAuto*1e3,()=>re(()=>K({id:fwId},!0)),()=>{fwSetRun(!1),fwDone.current=fwId,fwSetOver(fwId),fwSay("這組結束")},()=>fwLost.current,()=>fwSay("沒拍到你"))},[H==null?void 0:H.id,fwRun,fwAuto]);')
 edit('function Z(){const J=us()', 'function Z(){FX.keepStorage();const J=us()')
 edit('function K(J){const ae=us(),se=[...J.tasks],Me=se.at(-1),_e=!Me||Me.returned!==null;',
   'function K(J,fwForce=!1){const ae=us();if(fwForce)fwTap.block(ae);else if(!fwTap.accept(ae))return;J=fwT.current.sessions.find(z=>z.id===J.id);const se=[...J.tasks],Me=se.at(-1),_e=fwForce||!Me||Me.returned!==null;')
