@@ -46,7 +46,7 @@ function de(J) {
         ] }),
       ] }),
     ] }),
-    E.jsx(nz, { sid: J.id, participant: J.participant, source: _C, clockUs: us, // 開始錄影後，把畫面帶回上面的「開始出題」
+    E.jsx(nz, { facing: fwAuto && !free ? "user" : "environment", sid: J.id, participant: J.participant, source: _C, clockUs: us, // 開始錄影後，把畫面帶回上面的「開始出題」
       onBusy: busy => { w(busy); busy && fwAuto && !free && window.scrollTo(0, 0) }, onSaved: () => M(Me => Me + 1) }, J.id),
   ] })
 }

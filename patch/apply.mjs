@@ -151,6 +151,9 @@ edit('反應從指令算到啟動，', '反應從聽出方向算到啟動，')
 // 紀錄清單直接看得到每場的重點，方便和自己比
 edit('" 趟"]}),E.jsx("small",{children:new Date(ae.created)', '" 趟"]}),ae.solo&&ae.solo.problem&&E.jsx("small",{children:"重點："+FX.FLAG_NAMES[ae.solo.problem]}),E.jsx("small",{children:new Date(ae.created)')
 edit('半場請橫放，確認四角與雙腳入鏡。', '請橫放、離地 1.2 公尺以上，整個半場和雙腳都要入鏡。')
+// 單人練習時手機面向自己，螢幕和鏡頭要在同一面
+edit('function nz({', 'function nz({facing:fwFacing,')
+edit('ee.useState("environment")', 'ee.useState(fwFacing)')
 // 單人練習沒有人工計時，不要顯示一整張空表
 edit('t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a', 't.length&&r.auto&&t.every(p=>p.reaction===null)?E.jsxs("p",{children:["這場由系統自動出題，沒有人工計時。",r.solo?"步法結果在最上面。":"往下到「影片」按「分析步法」，就能看到結果。"]}):t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a')
 const css = read('patch/theme.css')
