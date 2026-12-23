@@ -215,6 +215,10 @@ test('啟動快慢跟自己比，天生較慢的人不會被冤枉', () => {
   assert.ok(slowPerson.table.none.none >= 7 && slowPerson.table.start.start >= 6, JSON.stringify(slowPerson.table))
   const firstTime = evaluate({ word: 700, slower: 250 }, { runs: 8, seed: 71, first: true })
   assert.ok(firstTime.table.none.none >= 7, JSON.stringify(firstTime.table))
+  // 第一場還沒有基準，不能說「沒有問題」
+  const calm = { problem: null, trips: Array(6).fill({ ok: true }) }
+  assert.match(adviceText({ ...calm, first: true }), /再練一組才能判斷/)
+  assert.equal(adviceText(calm), '這次沒有明顯的問題。')
   const past = (id, created, start) => ({ id, created, solo: { pace: { start, recover: 500 } } })
   assert.deepEqual(usualPace([past('a', 1, 600), past('b', 2, 700), past('c', 9, 100)], { id: 'x', created: 5 }), { start: 700, recover: 500 })
   assert.equal(usualPace([], { id: 'x', created: 5 }), undefined)

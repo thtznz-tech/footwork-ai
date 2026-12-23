@@ -150,8 +150,9 @@ export const enoughTrips = ({ trips }) => trips.filter(trip => trip.ok).length >
 
 export const startSeconds = ({ pace }) => (Math.max(0, pace.start - START_LAG) / 1000).toFixed(2)
 
-export function adviceText({ problem, trips }) {
+export function adviceText({ problem, trips, first }) {
   if (!enoughTrips({ trips })) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內、沒有旁人入鏡，再錄一次。'
+  if (!problem && first) return '站位和腳步交叉沒有明顯的問題。啟動和回位的快慢要跟自己比，再練一組才能判斷。'
   return problem ? ADVICE[problem] : '這次沒有明顯的問題。'
 }
 
