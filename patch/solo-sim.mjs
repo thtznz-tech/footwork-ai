@@ -16,7 +16,7 @@ function camera({ x = .4, y = 12, z = 2.6, fov = 65, aspect = 16 / 9 }) {
 }
 const ease = u => { u = Math.min(1, Math.max(0, u)); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 
-function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0 } = {}) {
+function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0, slower = 0, tired = 0 } = {}) {
   const R = random(seed), cam = camera(view), aspect = 16 / 9, skill = R.u(.9, 1.12)
   const cues = Array.from({ length: tripN }, (_, i) => 1000 + i * gap), truth = [], legs = []
   let here = [BASE[0] + late, BASE[1] + late], order = []
@@ -25,7 +25,7 @@ function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tr
     if (!order.length) order = TARGETS.map(t => [R.u(), t]).sort((a, b) => a[0] - b[0]).map(t => t[1])
     const to = order.pop(), hits = R.u() < .75   // 犯錯的人也不是每趟都錯
     const known = word * 2 / 3   // 聽到第二個字才知道方向
-    const start = known + (R.u(330, 520) + (kind === 'start' && hits ? R.u(300, 550) * severity : 0)) * skill
+    const start = known + (slower + tired * i / tripN + R.u(330, 520) + (kind === 'start' && hits ? R.u(300, 550) * severity : 0)) * skill
     const dist = Math.hypot(to[0] - here[0], to[1] - here[1]), travel = (350 + 260 * dist) * skill
     const dwell = R.u(150, 350), recover = (300 + 250 * dist) * skill * (kind === 'recover' && hits ? 1 + R.u(.6, 1) * severity : 1) 
     const stop = kind === 'offBase' && hits ? R.u(.4, .6) * severity : R.n(.06)
@@ -68,15 +68,18 @@ function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tr
 
 const KINDS = ['none', 'start', 'recover', 'offBase', 'crosses']
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))] }
-export function evaluate(options, { calibrated = true, runs = 60, seed = 1 } = {}) {
+export function evaluate(options, { calibrated = true, runs = 60, seed = 1, first = false } = {}) {
   const table = {}, error = { start: [], travel: [], recover: [] }; let missing = 0, total = 0
   for (const kind of KINDS) for (let r = 0; r < runs; r++) {
     const s = session(kind, seed * 1e5 + r * 7 + KINDS.indexOf(kind) * 1009, options)
-    let got
+    // 同一個人先前正常練過一場，當作他的平常速度
+    const before = session('none', seed * 1e5 + r * 7 + KINDS.indexOf(kind) * 1009, options)
+    let got, usual
     try {
+      if (!first) usual = summarise(analyseSolo(before.frames, before.cues, { ...before, map: calibrated ? before.map : undefined }).map((trip, i) => ({ ...trip, id: i + 1 }))).pace
       const trips = analyseSolo(s.frames, s.cues, { ...s, map: calibrated ? s.map : undefined })
       trips.forEach((t, i) => { total++; if (!t.ok) { missing++; return } for (const k in error) if (t[k] !== null) error[k].push(t[k] - s.truth[i][k]) })
-      got = summarise(trips.map((trip, i) => ({ ...trip, id: i + 1 }))).problem ?? 'none'
+      got = summarise(trips.map((trip, i) => ({ ...trip, id: i + 1 })), usual).problem ?? 'none'
     } catch { got = 'fail' }
     ;(table[kind] ??= {})[got] = (table[kind][got] ?? 0) + 1
   }

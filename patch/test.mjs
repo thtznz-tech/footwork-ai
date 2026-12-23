@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
-import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, validSolo } from './solo.js'
+import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, usualPace, validSolo } from './solo.js'
 import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
 import { framesOf } from './solo-ui.js'
 import { evaluate } from './solo-sim.mjs'
@@ -89,7 +89,7 @@ test('模擬單人練習：能分辨主要問題，影像太差時拒絕判斷',
 })
 
 test('分析結果可存檔再讀回，壞資料會被擋下', () => {
-  const trip = id => ({ id, ok: true, start: 900, recover: null, offBase: .1, crosses: 0 })
+  const trip = id => ({ id, ok: true, start: 1300, recover: null, offBase: .1, crosses: 0 })
   const result = JSON.parse(JSON.stringify(summarise([1, 2, 3, 4, 5, 6].map(trip))))
   assert.equal(result.problem, 'start')
   assert.ok(validSolo(result) && validSolo(undefined))
@@ -192,4 +192,14 @@ test('計時與感測器結果也扣掉語音時間', () => {
   assert.equal(fromKnown({ reaction: null, arrival: null }, task).reaction, null)
   const steps = [{ t: 200, foot: 'LEFT' }, { t: 900, foot: 'RIGHT' }]
   assert.equal(sensorSummary(steps, 0, [{ id: 1, cue: 0, known: 400 }], 4000).trips[0].first, 500)
+})
+
+test('啟動快慢跟自己比，天生較慢的人不會被冤枉', () => {
+  const slowPerson = evaluate({ word: 700, slower: 250 }, { runs: 8, seed: 71 })
+  assert.ok(slowPerson.table.none.none >= 7 && slowPerson.table.start.start >= 6, JSON.stringify(slowPerson.table))
+  const firstTime = evaluate({ word: 700, slower: 250 }, { runs: 8, seed: 71, first: true })
+  assert.ok(firstTime.table.none.none >= 7, JSON.stringify(firstTime.table))
+  const past = (id, created, start) => ({ id, created, solo: { pace: { start, recover: 500 } } })
+  assert.deepEqual(usualPace([past('a', 1, 600), past('b', 2, 700), past('c', 9, 100)], { id: 'x', created: 5 }), { start: 700, recover: 500 })
+  assert.equal(usualPace([], { id: 'x', created: 5 }), undefined)
 })

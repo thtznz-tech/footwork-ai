@@ -104,8 +104,18 @@ export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
 }
 
 // shortcut: 門檻只用模擬球員設定，累積真人單人練習影片後要重新校準。
+// 每個人的快慢差很多，所以啟動和回位主要跟自己以前比（SLOWER）；LIMITS 只抓慢到明顯不對的。
 // 時間是「量到的值」：啟動會比真實晚約 0.18 秒，回位短約 0.47 秒，因為頭尾的慢速移動看不出來。
-export const LIMITS = { start: 780, recover: 760, offBase: .8, crosses: 2 }
+const START_LAG = 180
+export const LIMITS = { start: 1180, recover: 1500, offBase: .8, crosses: 2 }
+const SLOWER = { start: 250, recover: 300 }
+
+// 自己之前最多五場的平常速度；還沒有紀錄就回傳 undefined
+export function usualPace(sessions, current) {
+  const past = sessions.filter(item => item.id !== current.id && item.created < current.created && item.solo?.pace).sort((a, b) => b.created - a.created).slice(0, 5)
+  return past.length ? { start: median(past.map(item => item.solo.pace.start)), recover: median(past.map(item => item.solo.pace.recover)) } : undefined
+}
+
 export const FLAG_NAMES = { start: '啟動偏慢', recover: '回位偏慢', offBase: '沒有回到基本位置', crosses: '腳步交叉偏多' }
 const ADVICE = {
   start: '啟動偏慢：聽到指令後先做啟動步，再移動。',
@@ -114,26 +124,38 @@ const ADVICE = {
   crosses: '腳步容易交叉：練習一次交叉後就接跨步。',
 }
 
+function pace(trips) {
+  const middle = key => Math.round(median(trips.map(trip => trip[key]).filter(value => value !== null)) || 0)
+  return { start: middle('start'), recover: middle('recover') }
+}
+
 // 一次只給一個重點：至少三成趟次超過門檻，取比例最高的；同分時取超過最多的。
-export function summarise(trips) {
+export function summarise(trips, usual) {
+  const limits = { ...LIMITS }
+  if (usual) for (const key in SLOWER) limits[key] = Math.min(LIMITS[key], usual[key] + SLOWER[key])
   const good = trips.filter(trip => trip.ok)
-  const rows = trips.map(trip => ({ id: trip.id, ok: trip.ok, flags: trip.ok ? Object.keys(LIMITS).filter(key => trip[key] !== null && trip[key] >= LIMITS[key]) : [] }))
-  const scores = Object.entries(LIMITS).map(([key, limit]) => {
+  const rows = trips.map(trip => ({ id: trip.id, ok: trip.ok, flags: trip.ok ? Object.keys(limits).filter(key => trip[key] !== null && trip[key] >= limits[key]) : [] }))
+  const scores = Object.entries(limits).map(([key, limit]) => {
     const values = good.map(trip => trip[key]).filter(value => value !== null)
     return { key, share: values.filter(value => value >= limit).length / Math.max(1, values.length), ratio: median(values) / limit }
   }).filter(score => score.share >= .3).sort((a, b) => b.share - a.share || b.ratio - a.ratio)
-  return { problem: good.length >= 6 && scores.length ? scores[0].key : null, share: scores[0]?.share ?? 0, trips: rows }
+  // 來不及回位常常是啟動或回位太慢造成的，先講原因
+  const main = scores[0]?.key === 'offBase' && scores.find(score => score.key in SLOWER) || scores[0]
+  const enough = good.length >= 6
+  return { problem: enough && main ? main.key : null, share: main?.share ?? 0, trips: rows, ...(enough ? { pace: pace(good), first: !usual } : {}) }
 }
 
 export const enoughTrips = ({ trips }) => trips.filter(trip => trip.ok).length >= 6
 
+export const startSeconds = ({ pace }) => (Math.max(0, pace.start - START_LAG) / 1000).toFixed(2)
+
 export function adviceText({ problem, trips }) {
   if (!enoughTrips({ trips })) return '可分析的趟次不足 6 趟，請確認雙腳都在畫面內再錄一次。'
-  return problem ? ADVICE[problem] : '這次沒有明顯的節奏問題。'
+  return problem ? ADVICE[problem] : '這次沒有明顯的問題。'
 }
 
 // 匯入的備份也會經過這裡，格式不對就不能進到畫面。
 export function validSolo(solo) {
-  return solo === undefined || !!solo && (solo.problem === null || Object.hasOwn(LIMITS, solo.problem)) && Number.isFinite(solo.share) && Array.isArray(solo.trips)
+  return solo === undefined || !!solo && (solo.problem === null || Object.hasOwn(LIMITS, solo.problem)) && Number.isFinite(solo.share) && (solo.pace === undefined || !!solo.pace && Number.isFinite(solo.pace.start) && Number.isFinite(solo.pace.recover)) && Array.isArray(solo.trips)
     && solo.trips.every(trip => trip && Number.isSafeInteger(trip.id) && typeof trip.ok === 'boolean' && Array.isArray(trip.flags) && trip.flags.every(flag => Object.hasOwn(LIMITS, flag)))
 }

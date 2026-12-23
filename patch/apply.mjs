@@ -109,8 +109,8 @@ edit('const fwParts=', 'const fwKeep=p.current===0,fwParts=')
 edit('{sid:r,participant:e,source:t,startUs:an,blob:Ir', '{full:fwKeep,sid:r,participant:e,source:t,startUs:an,blob:Ir')
 edit('E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re',
   'E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se||re,checked:fwFull&&!re,onChange:ke=>fwSetFull(ke.target.checked)})," 保留全身畫面 · 錄完可詳細分析步法。旁人也會入鏡，影片只存在這台裝置"]}),E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re')
-edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{clip:r,url:e,tasks:n,startUs:se,durationMs:_,onSave:f.solo}),f&&E.jsx(FwSensor.Panel,{tasks:n,startUs:se,durationMs:_,currentMs:C,onSave:f.sensor}),E.jsxs("div",{className:"vr-grid",children:[')
-edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z}),sensor:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),sensor:z})')
+edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{clip:r,url:e,tasks:n,startUs:se,durationMs:_,usual:f.usual,onSave:f.solo}),f&&E.jsx(FwSensor.Panel,{tasks:n,startUs:se,durationMs:_,currentMs:C,onSave:f.sensor}),E.jsxs("div",{className:"vr-grid",children:[')
+edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),usual:FX.usualPace(I,J),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z}),sensor:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),sensor:z})')
 edit('||i.stopped!==i.updated))throw', '||i.stopped!==i.updated)||!FX.validSolo(i.solo)||!FX.validSensor(i.sensor))throw')
 // 作廢趟次後舊結論不再成立，清掉重算
 edit('Q({...J,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})', 'Q({...J,solo:void 0,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})')
