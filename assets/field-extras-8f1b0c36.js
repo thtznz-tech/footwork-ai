@@ -312,10 +312,18 @@ function legMap(frames, aspect) {
 // 模擬顯示有效點位低於每秒 9 格時會亂指錯誤，寧可不給建議。
 const MIN_FPS = 9
 
+// 用髖部的左右順序當基準：球員轉身面向鏡頭時，畫面左右會整個相反，不能算交叉。
+// 側身時兩髖幾乎重疊，分不出左右，也不算。
+export function feetCrossed(p, aspect) {
+  const hips = (p[1][0] - p[0][0]) * aspect, feet = (p[5][0] - p[4][0]) * aspect
+  const leg = Math.abs((p[4][1] + p[5][1] - p[0][1] - p[1][1]) / 2)
+  return Math.abs(hips) > leg * .1 && hips * feet < 0
+}
+
 export function analyseSolo(frames, cues, { map, aspect, endMs }) {
   if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
   const ground = map ?? legMap(frames, aspect)
-  const raw = frames.map(({ t, points: p }) => ({ t, at: ground([(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]), cross: p[4][0] > p[5][0] }))
+  const raw = frames.map(({ t, points: p }) => ({ t, at: ground([(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]), cross: feetCrossed(p, aspect) }))
   // 前後各 100 ms 的中位數，去掉單格跳點
   const path = raw.map(({ t, cross }, i) => {
     const near = []
@@ -489,6 +497,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     async function start() {
       const id = ++run.current, stopped = () => id !== run.current
       let video
+      const release = keepAwake()
       setBusy(true)
       setState('準備影片…')
       try {
@@ -505,6 +514,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       } catch (error) {
         if (!stopped()) setState('無法分析 · ' + error.message)
       } finally {
+        release()
         if (video) closeVideo(video)
         if (!stopped()) setBusy(false)
       }

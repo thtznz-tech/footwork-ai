@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
-import { adviceText, summarise, validSolo } from './solo.js'
+import { adviceText, feetCrossed, summarise, validSolo } from './solo.js'
 import { evaluate } from './solo-sim.mjs'
 
 const S = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
@@ -94,4 +94,12 @@ test('分析結果可存檔再讀回，壞資料會被擋下', () => {
   assert.match(adviceText(result), /啟動偏慢/)
   assert.match(adviceText(summarise([trip(1)])), /不足 6 趟/)
   for (const bad of [null, {}, { ...result, problem: 'toString' }, { ...result, trips: [{ id: 1, ok: true, flags: [{}] }] }]) assert.ok(!validSolo(bad))
+})
+
+test('轉身面向鏡頭不算腳交叉', () => {
+  const body = (hipL, hipR, footL, footR) => [[hipL, .4], [hipR, .4], [0, .55], [0, .55], [footL, .7], [footR, .7]]
+  assert.equal(feetCrossed(body(.45, .55, .42, .58), 1), false)
+  assert.equal(feetCrossed(body(.55, .45, .58, .42), 1), false)
+  assert.equal(feetCrossed(body(.45, .55, .58, .42), 1), true)
+  assert.equal(feetCrossed(body(.501, .499, .45, .55), 1), false)
 })

@@ -1,4 +1,5 @@
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
+import { keepAwake } from './extras.js'
 import { CORNERS, adviceText, analyseSolo, courtMap, FLAG_NAMES, summarise } from './solo.js'
 
 const STEP_MS = 66, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
@@ -105,6 +106,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     async function start() {
       const id = ++run.current, stopped = () => id !== run.current
       let video
+      const release = keepAwake()
       setBusy(true)
       setState('準備影片…')
       try {
@@ -121,6 +123,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       } catch (error) {
         if (!stopped()) setState('無法分析 · ' + error.message)
       } finally {
+        release()
         if (video) closeVideo(video)
         if (!stopped()) setBusy(false)
       }
