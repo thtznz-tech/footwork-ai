@@ -575,10 +575,16 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
     ] })
   }
 
-  function Panel({ mode, usual, clip, url, tasks, startUs, durationMs, onSave }) {
+  function Panel({ takeAuto, mode, usual, clip, url, tasks, startUs, durationMs, onSave }) {
     const [state, setState] = React.useState(''), [busy, setBusy] = React.useState(false), [corners, setCorners] = React.useState(null)
-    const run = React.useRef(0), picture = React.useRef(null)
-    React.useEffect(() => () => { run.current++ }, [])
+    const run = React.useRef(0), picture = React.useRef(null), panel = React.useRef(null)
+    React.useEffect(() => {
+      if (takeAuto?.() && trips.length >= 6) {
+        panel.current.scrollIntoView()
+        start().then(() => window.scrollTo(0, 0))
+      }
+      return () => { run.current++ }
+    }, [])
     const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
     const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
 
@@ -633,7 +639,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
 
     if (!tasks.length) return null
     const picking = corners && corners.length < 4
-    return jsxs('div', { children: [
+    return jsxs('div', { ref: panel, children: [
       jsx('h3', { children: '單人步法分析' }),
       jsx('p', { children: startUs === null ? '缺少對時，無法分析。' : trips.length < 6 ? '影片中的指令只有 ' + trips.length + ' 趟，至少要 6 趟。' : '找出這場最需要改善的一件事' + (all.length > MAX_TRIPS ? '，只分析前 ' + MAX_TRIPS + ' 趟' : '') + '。分析可能需要幾分鐘。建議每 4 秒以上出一題，手機架在球網另一側、面向自己最方便。' }),
       jsx('canvas', { ref: picture, hidden: !corners, onClick: tap, style: { width: '100%', maxWidth: 710, cursor: picking ? 'crosshair' : 'default' } }),

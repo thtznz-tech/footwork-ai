@@ -82,9 +82,9 @@ edit(':ce():null]})', ':ce():o?E.jsx("button",{onClick:FX.downloadRaw,children:"
 
 // ---- 計時 ----
 edit('[b,P]=ee.useState(""),k=t.profiles.find(',
-  '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(4),[fwRun,fwSetRun]=ee.useState(!1),[fwSeen,fwSetSeen]=ee.useState(!1),k=t.profiles.find(')
+  '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(4),[fwRun,fwSetRun]=ee.useState(!1),[fwSeen,fwSetSeen]=ee.useState(!1),[fwOver,fwSetOver]=ee.useState(null),fwDone=ee.useRef(null),k=t.profiles.find(')
 edit('},[!!H]);',
-  '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id;return FX.runSet(fwAuto*1e3,()=>re(()=>K({id:fwId},!0)),()=>{fwSetRun(!1);if(g&&window.speechSynthesis){const z=new SpeechSynthesisUtterance("這組結束");z.lang="zh-TW",window.speechSynthesis.speak(z)}})},[H==null?void 0:H.id,fwRun,fwAuto]);')
+  '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id;return FX.runSet(fwAuto*1e3,()=>re(()=>K({id:fwId},!0)),()=>{fwSetRun(!1),fwDone.current=fwId,fwSetOver(fwId);if(g&&window.speechSynthesis){const z=new SpeechSynthesisUtterance("這組結束");z.lang="zh-TW",window.speechSynthesis.speak(z)}})},[H==null?void 0:H.id,fwRun,fwAuto]);')
 edit('function Z(){const J=us()', 'function Z(){FX.keepStorage();const J=us()')
 edit('function K(J){const ae=us(),se=[...J.tasks],Me=se.at(-1),_e=!Me||Me.returned!==null;',
   'function K(J,fwForce=!1){const ae=us();if(fwForce)fwTap.block(ae);else if(!fwTap.accept(ae))return;J=fwT.current.sessions.find(z=>z.id===J.id);const se=[...J.tasks],Me=se.at(-1),_e=fwForce||!Me||Me.returned!==null;')
@@ -109,8 +109,8 @@ edit('const fwParts=', 'const fwKeep=p.current===0,fwParts=')
 edit('{sid:r,participant:e,source:t,startUs:an,blob:Ir', '{full:fwKeep,sid:r,participant:e,source:t,startUs:an,blob:Ir')
 edit('E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re',
   'E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se||re,checked:fwFull&&!re,onChange:ke=>fwSetFull(ke.target.checked)})," 保留全身畫面 · 錄完可詳細分析步法。旁人也會入鏡，影片只存在這台裝置"]}),E.jsxs("label",{children:[E.jsx("input",{type:"checkbox",disabled:se,checked:re')
-edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{mode:f.mode,clip:r,url:e,tasks:n,startUs:se,durationMs:_,usual:f.usual,onSave:f.solo}),f&&E.jsx(FwSensor.Panel,{mode:f.mode,tasks:n,startUs:se,durationMs:_,currentMs:C,onSave:f.sensor}),E.jsxs("div",{className:"vr-grid",children:[')
-edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),mode:J.mode,usual:FX.usualPace(I,J),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z}),sensor:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),sensor:z})')
+edit('E.jsxs("div",{className:"vr-grid",children:[', 'f&&E.jsx(FwSolo.Panel,{takeAuto:f.takeAuto,mode:f.mode,clip:r,url:e,tasks:n,startUs:se,durationMs:_,usual:f.usual,onSave:f.solo}),f&&E.jsx(FwSensor.Panel,{mode:f.mode,tasks:n,startUs:se,durationMs:_,currentMs:C,onSave:f.sensor}),E.jsxs("div",{className:"vr-grid",children:[')
+edit('correct:async(...se)=>Q(xz(J,...se))', 'correct:async(...se)=>Q(xz(J,...se)),takeAuto:()=>{const z=fwDone.current===J.id;return fwDone.current=null,z},mode:J.mode,usual:FX.usualPace(I,J),solo:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),solo:z}),sensor:async z=>Q({...fwT.current.sessions.find(y=>y.id===J.id),sensor:z})')
 edit('||i.stopped!==i.updated))throw', '||i.stopped!==i.updated)||!FX.validSolo(i.solo)||!FX.validSensor(i.sensor))throw')
 // 作廢趟次後舊結論不再成立，清掉重算
 edit('Q({...J,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})', 'Q({...J,solo:void 0,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})')
@@ -152,9 +152,9 @@ edit('反應從指令算到啟動，', '反應從聽出方向算到啟動，')
 edit('" 趟"]}),E.jsx("small",{children:new Date(ae.created)', '" 趟"]}),ae.solo&&ae.solo.problem&&E.jsx("small",{children:"重點："+FX.FLAG_NAMES[ae.solo.problem]}),E.jsx("small",{children:new Date(ae.created)')
 edit('半場請橫放，確認四角與雙腳入鏡。', '請橫放、離地 1.2 公尺以上，整個半場和雙腳都要入鏡。')
 // 單人練習時手機面向自己，螢幕和鏡頭要在同一面
-edit('function nz({', 'function nz({facing:fwFacing,onSeen:fwOnSeen,')
+edit('function nz({', 'function nz({facing:fwFacing,onSeen:fwOnSeen,over:fwOver,')
 // 出題時看不到預覽，所以把「有沒有拍到腳」告訴外面；斷兩秒以上才算沒拍到
-edit('[J,ae]=ee.useState(!1),se=[', '[J,ae]=ee.useState(!1),fwWatch=ee.useEffect(()=>{if(J){fwOnSeen(!0);return}const ke=setTimeout(()=>fwOnSeen(!1),2e3);return()=>clearTimeout(ke)},[J]),se=[')
+edit('[J,ae]=ee.useState(!1),se=[', '[J,ae]=ee.useState(!1),fwWatch=ee.useEffect(()=>{if(J){fwOnSeen(!0);return}const ke=setTimeout(()=>fwOnSeen(!1),2e3);return()=>clearTimeout(ke)},[J]),fwEnd=ee.useEffect(()=>{fwOver&&xe()},[fwOver]),se=[')
 edit('ee.useState("environment")', 'ee.useState(fwFacing)')
 // 單人練習沒有人工計時，不要顯示一整張空表
 edit('t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a', 't.length&&r.auto&&t.every(p=>p.reaction===null)?E.jsxs("p",{children:["這場由系統自動出題，沒有人工計時。",r.solo?"步法結果在最上面。":"往下到「影片」按「分析步法」，就能看到結果。"]}):t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a')
