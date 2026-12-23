@@ -68,6 +68,7 @@ export function analyseSolo(frames, cues, { map, aspect, endMs }) {
     const far = Math.max(...home), peak = home.indexOf(far)
     if (far < .5) return { ok: false }
     let go = moved.findIndex(d => d > .35)
+    if (go < 0) return { ok: false }   // 這趟沒有離開原地
     while (go > 0 && moved[go - 1] > .12) go--
     let arrive = home.findIndex(d => d > far - .25), leave = peak
     if (arrive < go) arrive = go

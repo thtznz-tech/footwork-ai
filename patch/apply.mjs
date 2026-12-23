@@ -84,7 +84,7 @@ edit(':ce():null]})', ':ce():o?E.jsx("button",{onClick:FX.downloadRaw,children:"
 edit('[b,P]=ee.useState(""),k=t.profiles.find(',
   '[b,P]=ee.useState(""),fwT=ee.useRef(t),[fwTap]=ee.useState(FX.tapGate),[fwAuto,fwSetAuto]=ee.useState(4),[fwRun,fwSetRun]=ee.useState(!1),k=t.profiles.find(')
 edit('},[!!H]);',
-  '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id,fwTimer=setInterval(()=>re(()=>K({id:fwId},!0)),fwAuto*1e3);return()=>clearInterval(fwTimer)},[H==null?void 0:H.id,fwRun,fwAuto]);')
+  '},[!!H]),ee.useEffect(()=>{if(H)return FX.keepAwake()},[!!H]),ee.useEffect(()=>{if(!H||!fwRun||!fwAuto)return;const fwId=H.id;return FX.runSet(fwAuto*1e3,()=>re(()=>K({id:fwId},!0)),()=>{fwSetRun(!1);if(g&&window.speechSynthesis){const z=new SpeechSynthesisUtterance("這組結束");z.lang="zh-TW",window.speechSynthesis.speak(z)}})},[H==null?void 0:H.id,fwRun,fwAuto]);')
 edit('function Z(){const J=us()', 'function Z(){FX.keepStorage();const J=us()')
 edit('function K(J){const ae=us(),se=[...J.tasks],Me=se.at(-1),_e=!Me||Me.returned!==null;',
   'function K(J,fwForce=!1){const ae=us();if(fwForce)fwTap.block(ae);else if(!fwTap.accept(ae))return;J=fwT.current.sessions.find(z=>z.id===J.id);const se=[...J.tasks],Me=se.at(-1),_e=fwForce||!Me||Me.returned!==null;')
@@ -93,7 +93,7 @@ edit('if(Q({...J,tasks:se,updated:ae}),_e', 'if(Q({...J,tasks:se,updated:ae,...f
 edit('xe.onerror=pt=>c("語音無法播放，請看場區指示。"+pt.error),window.speechSynthesis.speak(xe)}',
   'xe.onerror=pt=>{["canceled","interrupted"].includes(pt.error)||c("語音無法播放，請看場區指示。"+pt.error)},xe.onstart=()=>{try{const z=FX.moveCue(fwT.current.sessions.find(y=>y.id===J.id),se.length,us());z&&Q(z)}catch(pt){c("無法記錄語音時間 · "+vg(pt))}},(window.speechSynthesis.speaking||window.speechSynthesis.pending)&&window.speechSynthesis.cancel(),window.speechSynthesis.speak(xe)}')
 edit('function F(J){const ae=', 'function F(J){J=fwT.current.sessions.find(z=>z.id===J.id),fwSetRun(!1);const ae=')
-edit('ae.tasks.filter(se=>se.returned!==null).length', 'ae.tasks.filter(se=>se.returned!==null&&!se.void).length')
+edit('ae.tasks.filter(se=>se.returned!==null).length', 'FX.tripCount(ae)')
 edit('E.jsx(mz,{sid:J.id',
   `J.tasks.length>0&&E.jsx("section",{children:E.jsxs("details",{children:[E.jsxs("summary",{children:["逐趟檢查 · 共 ",J.tasks.length," 趟，作廢 ",J.tasks.filter(z=>z.void).length," 趟"]}),E.jsx("p",{children:"誤按的趟次可以作廢，沒有影片也能操作。作廢只是不列入報告，原始時間會保留，隨時可以恢復。"}),J.tasks.map(z=>E.jsxs("div",{className:"item",children:[E.jsxs("span",{children:[z.id," · ",z.target,z.void?"（已作廢）":"",E.jsx("small",{children:[["啟動","cue","onset"],["到位","onset","arrival"],["回位","arrival","returned"]].map(([y,q,w])=>y+" "+(z[q]===null||z[w]===null?"—":((z[w]-z[q])/1e6).toFixed(2)+" 秒")).join("　")})]}),E.jsx("button",{disabled:D,"aria-label":(z.void?"恢復":"作廢")+"第 "+z.id+" 趟",onClick:()=>re(()=>Q({...J,tasks:J.tasks.map(y=>y.id===z.id?{...y,void:!y.void}:y)})),children:z.void?"恢復":"作廢"})]},z.id))]})}),E.jsx(mz,{sid:J.id`)
 
@@ -146,6 +146,9 @@ edit('左腿青綠實線，右腿橘色虛線。', '左腿綠色實線，右腿�
 edit('J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),', '')
 edit('children:ae?"訓練報告":"訓練複核"}),', 'children:ae?"訓練報告":"訓練複核"}),J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),')
 edit('children:"人工計時摘要"', 'children:"計時"')
+edit('["已完成 ",J.tasks.filter(se=>se.returned!==null).length," 趟。', '["共 ",FX.tripCount(J)," 趟。')
+// 單人練習沒有人工計時，不要顯示一整張空表
+edit('t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a', 't.length&&r.auto&&t.every(p=>p.reaction===null)?E.jsxs("p",{children:["這場由系統自動出題，沒有人工計時。",r.solo?"步法結果在最上面。":"往下到「影片」按「分析步法」，就能看到結果。"]}):t.length?E.jsxs(E.Fragment,{children:[E.jsx(xm,{selected:a')
 const css = read('patch/theme.css')
 
 // ---- 輸出 ----

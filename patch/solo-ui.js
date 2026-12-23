@@ -2,7 +2,7 @@
 import { keepAwake } from './extras.js'
 import { CORNERS, adviceText, analyseSolo, courtMap, FLAG_NAMES, summarise } from './solo.js'
 
-const STEP_MS = 66, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
+const STEP_MS = 83, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
 // shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
 const MAX_TRIPS = 12
 
@@ -17,18 +17,52 @@ function once(target, good, act) {
   })
 }
 
+const seek = (video, ms) => once(video, 'seeked', () => { video.currentTime = ms / 1000 })
+
 async function openVideo(url) {
   const video = document.createElement('video')
   video.muted = true
   video.playsInline = true
   video.preload = 'auto'
-  await once(video, 'loadeddata', () => { video.src = url })
+  await once(video, 'loadedmetadata', () => { video.src = url; video.load() })
+  // iPhone 要播放過才會真的載入畫面；被擋下也沒關係，後面的跳轉會再試一次
+  await video.play().catch(() => {})
+  video.pause()
+  await seek(video, 0)
   return video
 }
 
 function closeVideo(video) {
   video.removeAttribute('src')
   video.load()
+}
+
+// 逐一交出約每 STEP_MS 一格的畫面，回傳影片毫秒。往前播放比每格跳轉快；瀏覽器不支援或擋下播放時才跳轉。
+async function* framesOf(video, fromMs, toMs) {
+  let t = fromMs
+  await seek(video, t)
+  yield t
+  while (video.requestVideoFrameCallback && t + STEP_MS < toMs) {
+    const at = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(null), 3000)
+      const look = (_, { mediaTime }) => {
+        if (mediaTime * 1000 < t + STEP_MS - 8) return void video.requestVideoFrameCallback(look)
+        clearTimeout(timer)
+        video.pause()
+        resolve(mediaTime * 1000)
+      }
+      video.requestVideoFrameCallback(look)
+      video.play().catch(() => { clearTimeout(timer); resolve(null) })
+    })
+    if (at === null || at - t > STEP_MS * 4) break
+    t = at
+    yield t
+  }
+  video.pause()
+  for (t += STEP_MS; t < toMs; t += STEP_MS) {
+    await seek(video, t)
+    yield t
+  }
 }
 
 // 依影片時間逐格送進追蹤程式，與播放速度和手機快慢無關。
@@ -45,9 +79,8 @@ async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
     canvas.width = Math.round(video.videoWidth * scale)
     canvas.height = Math.round(video.videoHeight * scale)
     const context = canvas.getContext('2d'), frames = []
-    for (let t = fromMs; t < toMs; t += STEP_MS) {
+    for await (const t of framesOf(video, fromMs, toMs)) {
       if (stopped()) return
-      if (t) await once(video, 'seeked', () => { video.currentTime = t / 1000 })
       context.drawImage(video, 0, 0, canvas.width, canvas.height)
       const image = await createImageBitmap(canvas), next = reply()
       worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])

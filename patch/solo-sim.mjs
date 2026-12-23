@@ -10,7 +10,7 @@ function random(seed) {
 // 針孔相機；手機架在底線後方
 function camera({ x = .4, y = 12, z = 2.6, fov = 65, aspect = 16 / 9 }) {
   const f = [0 - x, 3.5 - y, .5 - z], len = Math.hypot(...f), F = f.map(v => v / len)
-  const R = [-F[1], F[0], 0], rl = Math.hypot(...R), r = R.map(v => v / rl), U = [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]]
+  const R = [F[1], -F[0], 0], rl = Math.hypot(...R), r = R.map(v => v / rl), U = [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]]
   const k = .5 / Math.tan(fov * Math.PI / 360)
   return p => { const d = [p[0] - x, p[1] - y, p[2] - z], dot = v => v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; return [.5 + k * dot(r) / dot(F), .5 - k * aspect * dot(U) / dot(F)] }
 }

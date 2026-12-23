@@ -26,6 +26,23 @@ export function undoLast(tasks) {
   return field ? [...tasks.slice(0, -1), { ...last, [field]: null }] : tasks.slice(0, -1)
 }
 
+// 自動出題的場次沒有人按回位，每一題都算一趟。
+export function tripCount(session) {
+  return session.tasks.filter(task => !task.void && (session.auto || task.returned !== null)).length
+}
+
+// 單人出題：先留時間走到中心，出滿一組就停。回傳取消函式。
+export const SET_SIZE = 12, READY_MS = 10_000
+export function runSet(everyMs, cue, finish) {
+  let count = 0, timer = setTimeout(function next() {
+    if (count === SET_SIZE) return finish()
+    count++
+    timer = setTimeout(next, everyMs)
+    cue()
+  }, READY_MS)
+  return () => clearTimeout(timer)
+}
+
 // 六點洗牌：每六趟各出現一次，也不會連續兩趟同一點。
 export function nextRandom(targets, tasks, random = Math.random) {
   const blockStart = tasks.length - tasks.length % targets.length

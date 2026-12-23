@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as FX from './extras.js'
-import { adviceText, feetCrossed, summarise, validSolo } from './solo.js'
+import { adviceText, analyseSolo, feetCrossed, summarise, validSolo } from './solo.js'
 import { readSteps, sensorSummary, thirdStomp, validSensor } from './sensor.js'
 import { evaluate } from './solo-sim.mjs'
 
@@ -120,4 +120,29 @@ test('感測器紀錄：認出三下踏地、對時、分趟', () => {
   assert.ok(validSensor(JSON.parse(JSON.stringify(summary))) && validSensor(undefined))
   assert.ok(!validSensor({ trips: [{ id: 1, first: 'x', left: 1, right: 1, fastest: 1 }] }) && !validSensor(null))
   for (const bad of ['{', '{}', file([{ t: 1, foot: 'UP' }]), file([null])]) assert.throws(() => readSteps(bad))
+})
+
+test('單人練習：趟數以出題數計算，一組十二題後自動停', t => {
+  const task = (returned, extra) => ({ returned, ...extra })
+  assert.equal(FX.tripCount({ auto: true, tasks: [task(null), task(null), task(null, { void: true })] }), 2)
+  assert.equal(FX.tripCount({ tasks: [task(5), task(null)] }), 1)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let cues = 0, ended = 0
+  const stop = FX.runSet(4000, () => cues++, () => ended++)
+  t.mock.timers.tick(9999); assert.equal(cues, 0)
+  t.mock.timers.tick(1); assert.equal(cues, 1)
+  for (let i = 0; i < 20; i++) t.mock.timers.tick(4000)
+  assert.deepEqual([cues, ended], [12, 1])
+  stop()
+  const cancel = FX.runSet(4000, () => cues++, () => ended++)
+  cancel(); t.mock.timers.tick(60000)
+  assert.deepEqual([cues, ended], [12, 1])
+})
+
+test('有一趟沒有移動時只略過那一趟', () => {
+  // 第一個指令站在中心，之後走到旁邊就不再回來，也不再移動
+  const body = x => [[x - .02, .4], [x + .02, .4], [x - .02, .5], [x + .02, .5], [x - .02, .6], [x + .02, .6], [x, .62], [x, .62], [x, .63], [x, .63]].map(p => [...p, .9])
+  const frames = Array.from({ length: 180 }, (_, i) => ({ t: i * 66, points: body(.4 + .25 * Math.min(1, Math.max(0, (i - 20) / 15))) }))
+  const trips = analyseSolo(frames, [0, 4000, 8000], { aspect: 16 / 9, endMs: 11900 })
+  assert.deepEqual(trips.map(trip => trip.ok), [true, false, false])
 })
