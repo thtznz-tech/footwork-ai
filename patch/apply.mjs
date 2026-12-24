@@ -144,7 +144,7 @@ edit('children:"分析本次訓練"', 'children:"完成複核，看報告"')
 edit('左腿青綠實線，右腿橘色虛線。', '左腿綠色實線，右腿橘色虛線。')
 // 最需要改善的一件事放最前面，數字在後
 edit('J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),', '')
-edit('children:ae?"訓練報告":"訓練複核"}),', 'children:ae?"訓練報告":"訓練複核"}),J.solo&&E.jsx(FwSolo.Result,{result:J.solo}),')
+edit('children:ae?"訓練報告":"訓練複核"}),', 'children:ae?"訓練報告":"訓練複核"}),J.solo&&E.jsx(FwSolo.Result,{result:J.solo,weak:J.mode==="自由記錄"?void 0:FX.weakSpot(I,J,wn)}),')
 edit('children:"人工計時摘要"', 'children:"計時"')
 edit('["已完成 ",J.tasks.filter(se=>se.returned!==null).length," 趟。', '["共 ",FX.tripCount(J)," 趟。')
 edit('反應從指令算到啟動，', '反應從聽出方向算到啟動，')

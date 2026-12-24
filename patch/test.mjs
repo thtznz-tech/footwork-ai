@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import * as FX from './extras.js'
-import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, usualPace, validSolo } from './solo.js'
+import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, usualPace, validSolo, weakSpot, weakText } from './solo.js'
 import { readSteps, sensorSummary, thirdStomps, validSensor } from './sensor.js'
 import { framesOf } from './solo-ui.js'
-import { evaluate } from './solo-sim.mjs'
+import { evaluate, session } from './solo-sim.mjs'
 
 const S = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
 const task = (id, cue, onset = null, arrival = null, returned = null) => ({ id, target: S[0], cue, onset, arrival, returned })
@@ -242,4 +242,40 @@ test('Wi-Fi 沒有網路時，3 秒後改用離線版', async t => {
 test('旁人走過鏡頭前，不會冤枉正常的球員', () => {
   const { table } = evaluate({ view: { x: .3, y: -3, z: 1.2 }, passer: 3 }, { calibrated: false, runs: 8 })
   assert.equal(table.none.none, 8)
+})
+
+test('哪個方向最弱：跟自己的其他方向比', () => {
+  const names = ['左前場', '右前場', '左中場', '右中場', '左後場', '右後場']
+  const practise = (seed, sets, options, court = true) => Array.from({ length: sets }, (_, k) => {
+    const s = session('none', seed * 97 + k * 13 + 5, { word: 700, ...options })
+    const trips = analyseSolo(s.frames, s.cues, { ...s, map: court ? s.map : undefined }).map((trip, i) => ({ ...trip, id: i + 1 }))
+    return { id: k, created: k, mode: '隨機六點', solo: { ...summarise(trips), court }, tasks: s.truth.map((trip, i) => ({ id: i + 1, target: names[trip.target] })) }
+  })
+  const look = sessions => weakSpot(sessions, sessions.at(-1), names)
+  let calm = 0, start = 0, recover = 0
+  for (let i = 0; i < 12; i++) {
+    const weak = i % 6
+    calm += look(practise(i, 3)).worst === null
+    const slow = look(practise(i, 3, { weak, weakStart: 400 })).worst
+    start += slow?.name === names[weak] && slow.key === 'start'
+    const stuck = look(practise(i, 5, { weak, weakRecover: 2 })).worst
+    recover += stuck?.name === names[weak] && stuck.key === 'recover'
+  }
+  assert.ok(calm >= 11 && start >= 11 && recover >= 9, JSON.stringify({ calm, start, recover }))
+  // 標球場、架在球網側又有人走過，是最容易亂指的情況
+  const hard = { view: { x: .3, y: -3, z: 1.2 }, passer: 2 }
+  for (let i = 0; i < 6; i++) assert.equal(look(practise(i + 50, 5, hard)).worst, null)
+  const three = practise(3, 3, {}, false)
+  assert.equal(look(three).recover, false)   // 沒標球場就不比回位
+  assert.ok(three.every(item => validSolo(item.solo)))
+  assert.deepEqual(look(three.slice(0, 2)), { more: 1 })
+  assert.deepEqual(look([...three.slice(0, 2), { ...three[2], mode: '固定六點' }]), { more: 2 })
+  // 舊紀錄沒有存每趟秒數，不能算進組數
+  const old = three.map(item => ({ ...item, solo: { ...item.solo, trips: item.solo.trips.map(({ id, ok, flags }) => ({ id, ok, flags })) } }))
+  assert.ok(old.every(item => validSolo(item.solo)))
+  assert.deepEqual(look(old), { more: 3 })
+  // 某個方向一直沒拍到，要講出來
+  const cut = three.map(item => ({ ...item, solo: { ...item.solo, trips: item.solo.trips.map(trip => item.tasks[trip.id - 1].target === '左後場' ? { id: trip.id, ok: false, flags: [] } : trip) } }))
+  assert.match(weakText(look(cut)), /^左後場拍到的次數還不夠/)
+  assert.equal(weakText({ worst: { name: '左後場', key: 'recover', gap: 412 } }), '左後場的回位比右後場慢約 0.4 秒。')
 })

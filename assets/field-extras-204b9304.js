@@ -370,14 +370,14 @@ export function fromKnown(row, task, mode) {
 // known：每個指令發出後，過多久才知道方向（毫秒）
 export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
   if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
-  const ground = map ?? legMap(frames, aspect)
-  const raw = frames.map(({ t, points: p }) => ({ t, at: ground([(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]), cross: feetCrossed(p, aspect) }))
+  const legs = legMap(frames, aspect), ground = map ?? legs
+  const raw = frames.map(({ t, points: p }) => { const feet = [(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]; return { t, at: ground(feet), near: legs(feet), cross: feetCrossed(p, aspect) } })
   // 前後各 100 ms 的中位數，去掉單格跳點
   const path = raw.map(({ t, cross }, i) => {
     const near = []
     for (let j = i; j >= 0 && t - raw[j].t <= 100; j--) near.push(raw[j])
     for (let j = i + 1; j < raw.length && raw[j].t - t <= 100; j++) near.push(raw[j])
-    return { t, x: median(near.map(n => n.at[0])), y: median(near.map(n => n.at[1])), cross }
+    return { t, x: median(near.map(n => n.at[0])), y: median(near.map(n => n.at[1])), lx: median(near.map(n => n.near[0])), ly: median(near.map(n => n.near[1])), cross }
   })
   // 中心取每次指令當下位置的中位數；只看第一題的話，還沒站好就會整場誤判
   const waits = path.filter(p => cues.some(cue => Math.abs(p.t - cue) < 300))
@@ -386,8 +386,9 @@ export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
   const trips = cues.map((cue, i) => {
     const end = cues[i + 1] ?? endMs, seen = path.filter(p => p.t >= cue && p.t < end)
     if (seen.length < (end - cue) / 200) return { ok: false }
-    const from = seen.slice(0, 3), sx = median(from.map(p => p.x)), sy = median(from.map(p => p.y))
-    const moved = seen.map(p => Math.hypot(p.x - sx, p.y - sy)), home = seen.map(p => Math.hypot(p.x - base[0], p.y - base[1]))
+    const from = seen.slice(0, 3), sx = median(from.map(p => p.lx)), sy = median(from.map(p => p.ly))
+    // 啟動一律用腿長量：從球網側拍攝時，標球場會放大遠處的誤差，反而量不準
+    const moved = seen.map(p => Math.hypot(p.lx - sx, p.ly - sy)), home = seen.map(p => Math.hypot(p.x - base[0], p.y - base[1]))
     const far = Math.max(...home), peak = home.indexOf(far)
     if (far < .5) return { ok: false }
     let go = moved.findIndex(d => d > .35)
@@ -439,7 +440,7 @@ export function summarise(trips, usual) {
   const limits = { ...LIMITS }
   if (usual) for (const key in SLOWER) limits[key] = Math.min(LIMITS[key], usual[key] + SLOWER[key])
   const good = trips.filter(trip => trip.ok)
-  const rows = trips.map(trip => ({ id: trip.id, ok: trip.ok, flags: trip.ok ? Object.keys(limits).filter(key => trip[key] !== null && trip[key] >= limits[key]) : [] }))
+  const rows = trips.map(trip => ({ id: trip.id, ok: trip.ok, ...(trip.ok ? { start: Math.round(trip.start), recover: trip.recover === null ? null : Math.round(trip.recover) } : {}), flags: trip.ok ? Object.keys(limits).filter(key => trip[key] !== null && trip[key] >= limits[key]) : [] }))
   const scores = Object.entries(limits).map(([key, limit]) => {
     const values = good.map(trip => trip[key]).filter(value => value !== null)
     return { key, share: values.filter(value => value >= limit).length / Math.max(1, values.length), ratio: median(values) / limit }
@@ -448,6 +449,50 @@ export function summarise(trips, usual) {
   const main = scores[0]?.key === 'offBase' && scores.find(score => score.key in SLOWER) || scores[0]
   const enough = good.length >= 6
   return { problem: enough && main ? main.key : null, share: main?.share ?? 0, trips: rows, ...(enough ? { pace: pace(good), first: !usual } : {}) }
+}
+
+// 哪個方向最弱：同模式最近六組合起來，跟自己的其他方向比，不需要以前的正常紀錄。
+// 只有兩組時模擬會亂指方向，所以至少三組、每個方向五趟。
+// 回位時間受距離和拍攝角度影響，只跟左右對稱的方向比，只用有標球場的場次；
+// 只有三組時會亂指，要累積五組。
+// 兩種都要四分之三的趟次比對照慢才算，免得旁人入鏡的一兩趟影響結果。
+// shortcut: 門檻只用模擬球員設定，累積真人影片後要重新校準。
+const WEAK = { sets: 3, latest: 6, each: 5, courtSets: 5, gap: 250 }
+const mirror = name => name.replace(/[左右]/, side => side === '左' ? '右' : '左')
+
+export function weakSpot(sessions, current, names) {
+  const sets = sessions.filter(item => item.mode === current.mode && item.created <= current.created && item.solo && enoughTrips(item.solo) && item.solo.trips.some(trip => trip.ok && Number.isFinite(trip.start)))
+    .sort((a, b) => b.created - a.created).slice(0, WEAK.latest)
+  if (sets.length < WEAK.sets) return { more: WEAK.sets - sets.length }
+  const start = Object.fromEntries(names.map(name => [name, []])), recover = Object.fromEntries(names.map(name => [name, []]))
+  for (const { solo, tasks } of sets) {
+    const good = solo.trips.filter(trip => trip.ok && Number.isFinite(trip.start)), usual = median(good.map(trip => trip.start))
+    for (const trip of good) {
+      const to = tasks.find(task => task.id === trip.id)?.target
+      if (!start[to]) continue
+      start[to].push(trip.start - usual)   // 扣掉當天整體的快慢
+      if (solo.court && Number.isFinite(trip.recover)) recover[to].push(trip.recover)
+    }
+  }
+  const unseen = names.filter(name => start[name].length < WEAK.each)
+  if (unseen.length) return { unseen }
+  const compared = names.every(name => recover[name].length >= WEAK.each) && sets.filter(item => item.solo.court).length >= WEAK.courtSets
+  const slower = (name, key, values, base) => {
+    const low = [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 4)]
+    return { name, key, gap: low - base >= WEAK.gap / 3 ? median(values) - base : 0 }
+  }
+  const found = names.flatMap(name => [
+    slower(name, 'start', start[name], median(names.filter(other => other !== name).map(other => median(start[other])))),
+    ...(compared ? [slower(name, 'recover', recover[name], median(recover[mirror(name)]))] : []),
+  ]).filter(item => item.gap >= WEAK.gap).sort((a, b) => b.gap - a.gap)
+  return { sets: sets.length, worst: found[0] ?? null, recover: compared }
+}
+
+export function weakText({ more, unseen, worst, recover }) {
+  if (more) return '再練 ' + more + ' 組並分析步法，就能比較六個方向。'
+  if (unseen) return unseen.join('、') + '拍到的次數還不夠，暫時無法比較。請確認跑到那裡時雙腳都在畫面內。'
+  if (worst) return worst.name + (worst.key === 'start' ? '的啟動比其他方向慢約 ' : '的回位比' + mirror(worst.name) + '慢約 ') + (worst.gap / 1000).toFixed(1) + ' 秒。'
+  return recover ? '六個方向的啟動差不多，左右兩邊的回位也差不多。' : '六個方向的啟動差不多。'
 }
 
 export const enoughTrips = ({ trips }) => trips.filter(trip => trip.ok).length >= 6
@@ -462,8 +507,8 @@ export function adviceText({ problem, trips, first }) {
 
 // 匯入的備份也會經過這裡，格式不對就不能進到畫面。
 export function validSolo(solo) {
-  return solo === undefined || !!solo && (solo.problem === null || Object.hasOwn(LIMITS, solo.problem)) && Number.isFinite(solo.share) && (solo.pace === undefined || !!solo.pace && Number.isFinite(solo.pace.start) && Number.isFinite(solo.pace.recover)) && Array.isArray(solo.trips)
-    && solo.trips.every(trip => trip && Number.isSafeInteger(trip.id) && typeof trip.ok === 'boolean' && Array.isArray(trip.flags) && trip.flags.every(flag => Object.hasOwn(LIMITS, flag)))
+  return solo === undefined || !!solo && (solo.problem === null || Object.hasOwn(LIMITS, solo.problem)) && Number.isFinite(solo.share) && (solo.pace === undefined || !!solo.pace && Number.isFinite(solo.pace.start) && Number.isFinite(solo.pace.recover)) && Array.isArray(solo.trips) && (solo.court === undefined || typeof solo.court === 'boolean')
+    && solo.trips.every(trip => trip && Number.isSafeInteger(trip.id) && typeof trip.ok === 'boolean' && (trip.start === undefined || Number.isFinite(trip.start)) && (trip.recover === undefined || trip.recover === null || Number.isFinite(trip.recover)) && Array.isArray(trip.flags) && trip.flags.every(flag => Object.hasOwn(LIMITS, flag)))
 }
 
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
@@ -569,13 +614,16 @@ async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
 }
 
 export function soloUI(React, { jsx, jsxs }, makeWorker) {
-  function Result({ result }) {
+  function Result({ result, weak }) {
     const flagged = result.trips.filter(trip => trip.flags.length)
     return jsxs('section', { children: [
       jsx('h2', { children: enoughTrips(result) ? '最需要改善的一件事' : '這次無法判斷' }),
       jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
       result.pace && jsxs('p', { children: ['聽出方向後，平均約 ', startSeconds(result), ' 秒啟動。', result.first ? '這是第一場，先當作你的基準，之後會跟自己同模式的場次比快慢。' : ''] }),
+      weak && jsx('h3', { children: '哪個方向最弱' }),
+      weak && jsxs('p', { children: [weakText(weak), weak.sets ? '（同模式最近 ' + weak.sets + ' 組合計）' : ''] }),
+      weak?.sets && !weak.recover ? jsx('small', { children: '想比較左右兩邊的回位，分析前要先標球場四角，累積約 5 組。' }) : null,
       flagged.length > 0 && jsxs('details', { children: [
         jsx('summary', { children: '建議回看的趟次' }),
         flagged.map(trip => jsxs('div', { className: 'item', children: ['第 ' + trip.id + ' 趟', jsx('small', { children: trip.flags.map(flag => FLAG_NAMES[flag]).join('、') })] }, trip.id)),
@@ -634,7 +682,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
           frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
         if (stopped()) return
         const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs, known: trips.map(trip => trip.known) })
-        await onSave(summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void), usual))
+        await onSave({ ...summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void), usual), court: !!map })
         setState('分析完成，結果在影片上方。')
       } catch (error) {
         if (!stopped()) setState('無法分析 · ' + error.message)

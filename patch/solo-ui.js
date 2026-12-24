@@ -1,6 +1,6 @@
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
 import { keepAwake } from './extras.js'
-import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, knownAfter, lastTripEnd, startSeconds, summarise } from './solo.js'
+import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, knownAfter, lastTripEnd, startSeconds, summarise, weakText } from './solo.js'
 
 const STEP_MS = 83, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
 // shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
@@ -103,13 +103,16 @@ async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
 }
 
 export function soloUI(React, { jsx, jsxs }, makeWorker) {
-  function Result({ result }) {
+  function Result({ result, weak }) {
     const flagged = result.trips.filter(trip => trip.flags.length)
     return jsxs('section', { children: [
       jsx('h2', { children: enoughTrips(result) ? '最需要改善的一件事' : '這次無法判斷' }),
       jsx('p', { className: 'finding', children: adviceText(result) }),
       result.problem && jsxs('p', { children: ['可分析的趟次中，約 ', Math.round(result.share * 100), '% 出現這個情況。'] }),
       result.pace && jsxs('p', { children: ['聽出方向後，平均約 ', startSeconds(result), ' 秒啟動。', result.first ? '這是第一場，先當作你的基準，之後會跟自己同模式的場次比快慢。' : ''] }),
+      weak && jsx('h3', { children: '哪個方向最弱' }),
+      weak && jsxs('p', { children: [weakText(weak), weak.sets ? '（同模式最近 ' + weak.sets + ' 組合計）' : ''] }),
+      weak?.sets && !weak.recover ? jsx('small', { children: '想比較左右兩邊的回位，分析前要先標球場四角，累積約 5 組。' }) : null,
       flagged.length > 0 && jsxs('details', { children: [
         jsx('summary', { children: '建議回看的趟次' }),
         flagged.map(trip => jsxs('div', { className: 'item', children: ['第 ' + trip.id + ' 趟', jsx('small', { children: trip.flags.map(flag => FLAG_NAMES[flag]).join('、') })] }, trip.id)),
@@ -168,7 +171,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
           frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
         if (stopped()) return
         const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs, known: trips.map(trip => trip.known) })
-        await onSave(summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void), usual))
+        await onSave({ ...summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void), usual), court: !!map })
         setState('分析完成，結果在影片上方。')
       } catch (error) {
         if (!stopped()) setState('無法分析 · ' + error.message)

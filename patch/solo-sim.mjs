@@ -16,22 +16,22 @@ function camera({ x = .4, y = 12, z = 2.6, fov = 65, aspect = 16 / 9 }) {
 }
 const ease = u => { u = Math.min(1, Math.max(0, u)); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 
-function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0, slower = 0, tired = 0, passer = 0 } = {}) {
+export function session(kind, seed, { fps = 15, noise = .026, drop = .15, view = {}, tripN = 12, cornerErr = .004, gap = 4000, severity = 1, word = 0, late = 0, slower = 0, tired = 0, passer = 0, weak = -1, weakStart = 0, weakRecover = 1 } = {}) {
   const R = random(seed), cam = camera(view), aspect = 16 / 9, skill = R.u(.9, 1.12)
   const cues = Array.from({ length: tripN }, (_, i) => 1000 + i * gap), truth = [], legs = []
   let here = [BASE[0] + late, BASE[1] + late], order = []
   const begin = here
   cues.forEach((cue, i) => {
     if (!order.length) order = TARGETS.map(t => [R.u(), t]).sort((a, b) => a[0] - b[0]).map(t => t[1])
-    const to = order.pop(), hits = R.u() < .75   // 犯錯的人也不是每趟都錯
+    const to = order.pop(), target = TARGETS.indexOf(to), hits = R.u() < .75   // 犯錯的人也不是每趟都錯
     const known = word * 2 / 3   // 聽到第二個字才知道方向
-    const start = known + (slower + tired * i / tripN + R.u(330, 520) + (kind === 'start' && hits ? R.u(300, 550) * severity : 0)) * skill
+    const start = known + (slower + tired * i / tripN + R.u(330, 520) + (kind === 'start' && hits ? R.u(300, 550) * severity : 0) + (target === weak ? weakStart : 0)) * skill
     const dist = Math.hypot(to[0] - here[0], to[1] - here[1]), travel = (350 + 260 * dist) * skill
-    const dwell = R.u(150, 350), recover = (300 + 250 * dist) * skill * (kind === 'recover' && hits ? 1 + R.u(.6, 1) * severity : 1) 
+    const dwell = R.u(150, 350), recover = (300 + 250 * dist) * skill * (kind === 'recover' && hits ? 1 + R.u(.6, 1) * severity : 1) * (target === weak ? weakRecover : 1)
     const stop = kind === 'offBase' && hits ? R.u(.4, .6) * severity : R.n(.06)
     const rest = [to[0] + (BASE[0] - to[0]) * (1 - Math.abs(stop)), to[1] + (BASE[1] - to[1]) * (1 - Math.abs(stop))]
     const a = cue + start, b = a + travel, c = b + dwell, d = c + recover
-    truth.push({ start, travel, recover })
+    truth.push({ start, travel, recover, target })
     legs.push({ a, b, c, d, from: here, to, rest, tangle: kind === 'crosses' && hits && R.u() < severity, back: to[1] > 5 })
     here = rest
   })
