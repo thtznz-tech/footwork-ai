@@ -1,4 +1,4 @@
-import { knownAfter, lastTripEnd } from './solo.js'
+import { knownAfter, tripEnds } from './solo.js'
 
 // 匯入 ESP32 接收器的腳步紀錄，用「同一隻腳連踏三下」和影片對時，再依指令切成每一趟。
 const FEET = ['LEFT', 'RIGHT'], MAX_STEPS = 4000
@@ -27,9 +27,9 @@ export function thirdStomps(steps) {
 // trips：{ id, cue, known }，known 是多久後才聽得出方向；cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
 export function sensorSummary(steps, offset, trips, endMs) {
   const at = steps.map(({ t, foot }) => ({ t: t + offset, foot }))
-  const lastEnd = lastTripEnd(trips.map(trip => trip.cue), endMs)
+  const ends = tripEnds(trips.map(trip => trip.cue), endMs)
   return { trips: trips.map(({ id, cue, known = 0 }, i) => {
-    const own = at.filter(step => step.t >= cue && step.t < (trips[i + 1]?.cue ?? lastEnd))
+    const own = at.filter(step => step.t >= cue && step.t < ends[i])
     // 每秒最多幾步：任一秒內的最大步數
     const fastest = Math.max(0, ...own.map(from => own.filter(step => step.t >= from.t && step.t < from.t + 1000).length))
     const first = own.find(step => step.t >= cue + known)

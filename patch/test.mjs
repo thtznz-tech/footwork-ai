@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import * as FX from './extras.js'
-import { adviceText, analyseSolo, feetCrossed, fromKnown, knownAfter, lastTripEnd, summarise, usualPace, validSolo, weakSpot, weakText } from './solo.js'
+import { adviceText, analyseSolo, CORNERS, courtMap, feetCrossed, fromKnown, knownAfter, summarise, tripEnds, usualPace, validSolo, weakSpot, weakText } from './solo.js'
 import { readSteps, sensorSummary, thirdStomps, validSensor } from './sensor.js'
 import { framesOf } from './solo-ui.js'
 import { evaluate, session } from './solo-sim.mjs'
@@ -165,9 +165,30 @@ test('有一趟沒有移動時只略過那一趟', () => {
 })
 
 test('最後一趟不包含走回去按停止的時間', () => {
-  assert.equal(lastTripEnd([1000, 5000, 9000], 60000), 13000)
-  assert.equal(lastTripEnd([1000, 5000], 7000), 7000)
-  assert.equal(lastTripEnd([1000], 7000), 7000)
+  assert.deepEqual(tripEnds([1000, 5000, 9000], 60000), [5000, 9000, 13000])
+  assert.deepEqual(tripEnds([1000, 5000], 7000), [5000, 7000])
+  assert.deepEqual(tripEnds([1000], 7000), [7000])
+  // 中途暫停：走去按手機的時間不算在那一趟
+  assert.deepEqual(tripEnds([1000, 5000, 60000, 64000], 90000), [5000, 9000, 64000, 68000])
+  assert.deepEqual(sensorSummary([{ t: 1500, foot: 'LEFT' }, { t: 30000, foot: 'RIGHT' }], 0, [1000, 5000, 60000, 64000].map((cue, i) => ({ id: i + 1, cue })), 90000).trips.map(trip => trip.right), [0, 0, 0, 0])
+})
+
+test('四分之一的畫面沒抓到腳，仍然可以分析', () => {
+  const { table } = evaluate({ fps: 15, drop: .25 }, { calibrated: false, runs: 6 })
+  assert.ok(Object.values(table).every(row => !row.fail) && table.none.none === 6, JSON.stringify(table))
+})
+
+test('提早離開時，照樣分析前面有拍到的趟次', () => {
+  const s = session('none', 41, { word: 700 }), left = s.frames.filter(frame => frame.t < s.cues[8])
+  assert.equal(analyseSolo(left, s.cues, { ...s, map: undefined }).filter(trip => trip.ok).length, 8)
+})
+
+test('球場四角點錯順序時會請人重點，不會照算', () => {
+  const metres = CORNERS.map(corner => corner.metres), near = [[.1, .8], [.9, .8], [.7, .5], [.3, .5]]
+  const at = courtMap(near, metres)(near[2])
+  assert.ok(Math.hypot(at[0] - 2.59, at[1] - 6.7) < 1e-6)
+  const crossed = [near[0], near[1], near[3], near[2]]
+  assert.throws(() => courtMap(crossed, metres), /順序不對/)
 })
 
 test('逐格讀影片：播放跳格時會補回，不留下大空隙', async () => {
@@ -181,11 +202,13 @@ test('逐格讀影片：播放跳格時會補回，不留下大空隙', async ()
       set currentTime(s) { now = s * 1000; setImmediate(() => video.dispatchEvent(new Event('seeked'))) },
     }))
   }
-  for (const stride of [83, 400]) {
+  for (const stride of [1000 / 30, 1000 / 24, 83, 400]) {
     const at = []
     for await (const t of framesOf(fake(stride), 500, 4000)) at.push(t)
     const gaps = at.slice(1).map((t, i) => t - at[i])
-    assert.ok(at[0] === 500 && at.at(-1) > 3800 && Math.max(...gaps) <= 83 * 1.6 && Math.min(...gaps) > 0, stride + ' ' + at.length)
+    assert.ok(at[0] === 500 && at.at(-1) > 3800 && Math.max(...gaps) <= 107 && Math.min(...gaps) > 0, stride + ' ' + at.length)
+    // 30 和 24 fps 的影片都要真的拿到每秒約 15 格，不能每次多等一格
+    if (stride < 50) assert.ok(at.length >= 3.5 * 14, stride + ' ' + at.length)
   }
 })
 

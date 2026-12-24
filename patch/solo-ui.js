@@ -1,8 +1,9 @@
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
 import { keepAwake } from './extras.js'
-import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, knownAfter, lastTripEnd, startSeconds, summarise, weakText } from './solo.js'
+import { CORNERS, adviceText, analyseSolo, courtMap, enoughTrips, FLAG_NAMES, knownAfter, startSeconds, summarise, tripEnds, tripFps, weakText } from './solo.js'
 
-const STEP_MS = 83, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
+// 每秒看 15 格，漏掉四成仍夠分析
+const STEP_MS = 1000 / 15, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
 // shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
 const MAX_TRIPS = 12
 
@@ -40,14 +41,16 @@ function closeVideo(video) {
 // 逐一交出約每 STEP_MS 一格的畫面，回傳影片毫秒。往前播放比每格跳轉快；瀏覽器不支援或擋下播放時才跳轉。
 const EMPTY_MS = 30_000
 export async function* framesOf(video, fromMs, toMs) {
-  let t = fromMs, late = 0
+  // goal 是固定的時間格；從上一格往後算的話，30 fps 影片每次都多等一格，實際只剩每秒 10 格
+  let t = fromMs, goal = fromMs, late = 0
   await seek(video, t)
   yield t
   while (video.requestVideoFrameCallback && late < 3 && t + STEP_MS < toMs) {
+    goal = Math.max(goal + STEP_MS, t + STEP_MS / 2)
     const at = await new Promise(resolve => {
       const timer = setTimeout(() => resolve(null), 3000)
       const look = (_, { mediaTime }) => {
-        if (mediaTime * 1000 < t + STEP_MS - 8) return void video.requestVideoFrameCallback(look)
+        if (mediaTime * 1000 < goal - 8) return void video.requestVideoFrameCallback(look)
         clearTimeout(timer)
         video.pause()
         resolve(mediaTime * 1000)
@@ -60,6 +63,7 @@ export async function* framesOf(video, fromMs, toMs) {
     if (at - t > STEP_MS * 1.6) {
       late++
       t += STEP_MS
+      goal = t
       await seek(video, t)
     } else {
       late = 0
@@ -75,7 +79,7 @@ export async function* framesOf(video, fromMs, toMs) {
 }
 
 // 依影片時間逐格送進追蹤程式，與播放速度和手機快慢無關。
-async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
+async function retrack(video, spans, makeWorker, onProgress, stopped) {
   const worker = makeWorker()
   const reply = () => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('模型沒有回應，請確認網路後重試。')), WAIT_MS)
@@ -88,15 +92,20 @@ async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
     canvas.width = Math.round(video.videoWidth * scale)
     canvas.height = Math.round(video.videoHeight * scale)
     const context = canvas.getContext('2d'), frames = []
-    for await (const t of framesOf(video, fromMs, toMs)) {
-      if (stopped()) return
-      context.drawImage(video, 0, 0, canvas.width, canvas.height)
-      const image = await createImageBitmap(canvas), next = reply()
-      worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])
-      const { points } = await next
-      if (points) frames.push({ t, points })
-      if (!frames.length && t - fromMs > EMPTY_MS) throw Error('影片前 30 秒都找不到人，請調整手機位置再錄一次。')
-      onProgress(Math.round((t - fromMs) / (toMs - fromMs) * 100))
+    const whole = spans.reduce((sum, [from, to]) => sum + to - from, 0)
+    let before = 0
+    for (const [fromMs, toMs] of spans) {
+      for await (const t of framesOf(video, fromMs, toMs)) {
+        if (stopped()) return
+        context.drawImage(video, 0, 0, canvas.width, canvas.height)
+        const image = await createImageBitmap(canvas), next = reply(), done = before + t - fromMs
+        worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])
+        const { points } = await next
+        if (points) frames.push({ t, points })
+        if (!frames.length && done > EMPTY_MS) throw Error('影片前 30 秒都找不到人，請調整手機位置再錄一次。')
+        onProgress(Math.round(done / whole * 100))
+      }
+      before += toMs - fromMs
     }
     return frames
   } finally { worker.terminate() }
@@ -132,7 +141,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       return () => { run.current++ }
     }, [])
     const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
-    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
+    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? durationMs
 
     async function mark() {
       let video
@@ -164,11 +173,13 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       setState('準備影片…')
       try {
         const map = corners?.length === 4 ? courtMap(corners, CORNERS.map(corner => corner.metres)) : undefined
-        const cues = trips.map(trip => trip.cue), fromMs = Math.max(0, cues[0] - 500), live = clip.frames.filter(frame => frame.t >= cues[0] && frame.t < endMs)
+        const cues = trips.map(trip => trip.cue), ends = tripEnds(cues, endMs), fromMs = Math.max(0, cues[0] - 500)
+        // 連續的趟次接成一段，暫停的時間跳過不看
+        const spans = cues.reduce((list, cue, i) => { if (i && ends[i - 1] === cue) list.at(-1)[1] = ends[i]; else list.push([i ? cue : fromMs, ends[i]]); return list }, [])
         video = await openVideo(url)
-        let frames = clip.frames.filter(frame => frame.t < endMs)
-        if (clip.full && live.length / (endMs - cues[0]) * 1000 < ENOUGH_FPS)
-          frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
+        let frames = clip.frames.filter(frame => spans.some(([from, to]) => frame.t >= from && frame.t < to))
+        if (clip.full && tripFps(frames, cues, ends) < ENOUGH_FPS)
+          frames = await retrack(video, spans, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
         if (stopped()) return
         const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs, known: trips.map(trip => trip.known) })
         await onSave({ ...summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void), usual), court: !!map })

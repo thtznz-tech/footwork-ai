@@ -18,7 +18,7 @@ function ce() {
         E.jsxs("p", { children: ["現在是 ", E.jsx("b", { children: t.player }), " 在練。換人時請先按右上角切換，才不會拿別人的速度來比。"] }),
       ] }),
     ] }),
-    waiting >= 5 && E.jsxs("p", { role: "status", children: ["有 ", waiting, " 場紀錄尚未備份。清除瀏覽器資料會一併刪除紀錄，", E.jsx("a", { href: "#/history", children: "前往備份" }), "。"] }),
+    waiting >= 5 && E.jsxs("p", { role: "status", children: ["有 ", waiting, " 場紀錄尚未備份。清除瀏覽器資料會一併刪除紀錄，Safari 也可能清掉一週沒開的網站資料，", E.jsx("a", { href: "#/history", children: "前往備份" }), "。"] }),
     G(!0),
     E.jsxs("details", { children: [
       E.jsx("summary", { children: "球場沒有網路？先下載離線檔案" }),

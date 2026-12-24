@@ -316,6 +316,9 @@ export const CORNERS = [
 
 // 由四個球場角落（畫面比例 → 公尺）求地面轉換。
 export function courtMap(image, metres) {
+  // 依序繞一圈時，每個轉角都朝同一邊；點錯順序會變成交叉，照算會把正常人說成沒有回位
+  const turns = image.map((a, i) => { const b = image[(i + 1) % 4], c = image[(i + 2) % 4]; return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) })
+  if (Math.abs(turns.reduce((sum, turn) => sum + turn, 0)) !== 4) throw Error('四個角落的順序不對，請按「重新標球場」再點一次。')
   const rows = image.flatMap(([x, y], i) => {
     const [u, v] = metres[i]
     return [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]
@@ -340,13 +343,14 @@ function legMap(frames, aspect) {
 }
 
 // 最後一趟只看到平常的出題間隔為止，之後走回去按停止不算步法。
-export function lastTripEnd(cues, durationMs) {
-  const gaps = cues.slice(1).map((cue, i) => cue - cues[i])
-  return gaps.length ? Math.min(durationMs, cues.at(-1) + median(gaps)) : durationMs
+// 中途暫停出題時，走去按手機那段也不算，所以間隔超過平常兩倍的趟次一樣截短。
+export function tripEnds(cues, durationMs) {
+  const gaps = cues.slice(1).map((cue, i) => cue - cues[i]), usual = median(gaps)
+  return cues.map((cue, i) => gaps.length === 0 ? durationMs : gaps[i] <= usual * 2 ? cues[i + 1] : Math.min(durationMs, cue + usual))
 }
 
-// 模擬顯示有效點位低於每秒 9 格時會亂指錯誤，寧可不給建議。
-const MIN_FPS = 9
+// 模擬顯示有效點位每秒 8.6 格時不會冤枉人，低於 7 格開始亂指，寧可不給建議。
+const MIN_FPS = 8
 
 // 用髖部的左右順序當基準：球員轉身面向鏡頭時，畫面左右會整個相反，不能算交叉。
 // 側身時兩髖幾乎重疊，分不出左右，也不算。
@@ -367,9 +371,17 @@ export function fromKnown(row, task, mode) {
   return { ...row, reaction: cut(row.reaction), arrival: cut(row.arrival) }
 }
 
+// 每秒有幾格拍到腳。暫停或提早離開時人不在畫面裡，那幾趟不算影像不好
+const MIN_TRIP_FPS = 5
+export function tripFps(frames, cues, ends) {
+  const trips = cues.map((cue, i) => ({ seen: frames.filter(({ t }) => t >= cue && t < ends[i]).length, seconds: (ends[i] - cue) / 1000 })).filter(({ seen, seconds }) => seen >= seconds * MIN_TRIP_FPS)
+  return trips.length ? trips.reduce((sum, trip) => sum + trip.seen, 0) / trips.reduce((sum, trip) => sum + trip.seconds, 0) : 0
+}
+
 // known：每個指令發出後，過多久才知道方向（毫秒）
 export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
-  if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
+  const ends = tripEnds(cues, endMs)
+  if (tripFps(frames, cues, ends) < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
   const legs = legMap(frames, aspect), ground = map ?? legs
   const raw = frames.map(({ t, points: p }) => { const feet = [(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]; return { t, at: ground(feet), near: legs(feet), cross: feetCrossed(p, aspect) } })
   // 前後各 100 ms 的中位數，去掉單格跳點
@@ -384,8 +396,8 @@ export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
   if (waits.length < 2) throw Error('指令發出時沒有拍到雙腳。')
   const base = [median(waits.map(p => p.x)), median(waits.map(p => p.y))]
   const trips = cues.map((cue, i) => {
-    const end = cues[i + 1] ?? endMs, seen = path.filter(p => p.t >= cue && p.t < end)
-    if (seen.length < (end - cue) / 200) return { ok: false }
+    const end = ends[i], seen = path.filter(p => p.t >= cue && p.t < end)
+    if (seen.length < (end - cue) / 1000 * MIN_TRIP_FPS) return { ok: false }
     const from = seen.slice(0, 3), sx = median(from.map(p => p.lx)), sy = median(from.map(p => p.ly))
     // 啟動一律用腿長量：從球網側拍攝時，標球場會放大遠處的誤差，反而量不準
     const moved = seen.map(p => Math.hypot(p.lx - sx, p.ly - sy)), home = seen.map(p => Math.hypot(p.x - base[0], p.y - base[1]))
@@ -411,8 +423,8 @@ export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
 
 // shortcut: 門檻只用模擬球員設定，累積真人單人練習影片後要重新校準。
 // 每個人的快慢差很多，所以啟動和回位主要跟自己以前比（SLOWER）；LIMITS 只抓慢到明顯不對的。
-// 時間是「量到的值」：啟動會比真實晚約 0.18 秒，回位短約 0.47 秒，因為頭尾的慢速移動看不出來。
-const START_LAG = 180
+// 時間是「量到的值」：啟動會比真實晚約 0.23 秒，回位短約 0.47 秒，因為頭尾的慢速移動看不出來。
+const START_LAG = 225
 export const LIMITS = { start: 1180, recover: 1500, offBase: .8, crosses: 2 }
 const SLOWER = { start: 250, recover: 300 }
 
@@ -426,7 +438,7 @@ export const FLAG_NAMES = { start: '啟動偏慢', recover: '回位偏慢', offB
 const ADVICE = {
   start: '啟動偏慢：聽到指令後先做啟動步，再移動。',
   recover: '回位偏慢：擊球動作做完立刻推回，不要停留。',
-  offBase: '沒有回到基本位置：先回位，再等下一個指令。',
+  offBase: '下一題出來時，還沒回到基本位置：打完立刻推回中心。一直來不及的話，先把出題間隔調長。',
   crosses: '腳步容易交叉：練習一次交叉後就接跨步。',
 }
 
@@ -513,7 +525,8 @@ export function validSolo(solo) {
 
 // 複核頁的單人步法分析：需要時把整段影片重新逐格追蹤，再存下最主要的一個問題。
 
-const STEP_MS = 83, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
+// 每秒看 15 格，漏掉四成仍夠分析
+const STEP_MS = 1000 / 15, LONG_SIDE = 960, ENOUGH_FPS = 12, WAIT_MS = 120_000
 // shortcut: 逐格分析很慢，只看前 12 趟（模擬也用 12 趟），追蹤變快後可放寬。
 const MAX_TRIPS = 12
 
@@ -551,14 +564,16 @@ function closeVideo(video) {
 // 逐一交出約每 STEP_MS 一格的畫面，回傳影片毫秒。往前播放比每格跳轉快；瀏覽器不支援或擋下播放時才跳轉。
 const EMPTY_MS = 30_000
 export async function* framesOf(video, fromMs, toMs) {
-  let t = fromMs, late = 0
+  // goal 是固定的時間格；從上一格往後算的話，30 fps 影片每次都多等一格，實際只剩每秒 10 格
+  let t = fromMs, goal = fromMs, late = 0
   await seek(video, t)
   yield t
   while (video.requestVideoFrameCallback && late < 3 && t + STEP_MS < toMs) {
+    goal = Math.max(goal + STEP_MS, t + STEP_MS / 2)
     const at = await new Promise(resolve => {
       const timer = setTimeout(() => resolve(null), 3000)
       const look = (_, { mediaTime }) => {
-        if (mediaTime * 1000 < t + STEP_MS - 8) return void video.requestVideoFrameCallback(look)
+        if (mediaTime * 1000 < goal - 8) return void video.requestVideoFrameCallback(look)
         clearTimeout(timer)
         video.pause()
         resolve(mediaTime * 1000)
@@ -571,6 +586,7 @@ export async function* framesOf(video, fromMs, toMs) {
     if (at - t > STEP_MS * 1.6) {
       late++
       t += STEP_MS
+      goal = t
       await seek(video, t)
     } else {
       late = 0
@@ -586,7 +602,7 @@ export async function* framesOf(video, fromMs, toMs) {
 }
 
 // 依影片時間逐格送進追蹤程式，與播放速度和手機快慢無關。
-async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
+async function retrack(video, spans, makeWorker, onProgress, stopped) {
   const worker = makeWorker()
   const reply = () => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('模型沒有回應，請確認網路後重試。')), WAIT_MS)
@@ -599,15 +615,20 @@ async function retrack(video, fromMs, toMs, makeWorker, onProgress, stopped) {
     canvas.width = Math.round(video.videoWidth * scale)
     canvas.height = Math.round(video.videoHeight * scale)
     const context = canvas.getContext('2d'), frames = []
-    for await (const t of framesOf(video, fromMs, toMs)) {
-      if (stopped()) return
-      context.drawImage(video, 0, 0, canvas.width, canvas.height)
-      const image = await createImageBitmap(canvas), next = reply()
-      worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])
-      const { points } = await next
-      if (points) frames.push({ t, points })
-      if (!frames.length && t - fromMs > EMPTY_MS) throw Error('影片前 30 秒都找不到人，請調整手機位置再錄一次。')
-      onProgress(Math.round((t - fromMs) / (toMs - fromMs) * 100))
+    const whole = spans.reduce((sum, [from, to]) => sum + to - from, 0)
+    let before = 0
+    for (const [fromMs, toMs] of spans) {
+      for await (const t of framesOf(video, fromMs, toMs)) {
+        if (stopped()) return
+        context.drawImage(video, 0, 0, canvas.width, canvas.height)
+        const image = await createImageBitmap(canvas), next = reply(), done = before + t - fromMs
+        worker.postMessage({ image, time: t + 1, turn: 0, probe: false }, [image])
+        const { points } = await next
+        if (points) frames.push({ t, points })
+        if (!frames.length && done > EMPTY_MS) throw Error('影片前 30 秒都找不到人，請調整手機位置再錄一次。')
+        onProgress(Math.round(done / whole * 100))
+      }
+      before += toMs - fromMs
     }
     return frames
   } finally { worker.terminate() }
@@ -643,7 +664,7 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       return () => { run.current++ }
     }, [])
     const all = startUs === null ? [] : tasks.map(task => ({ id: task.id, void: task.void, cue: (task.cue - startUs) / 1e3, known: knownAfter(task, mode) })).filter(trip => trip.cue >= 0 && trip.cue < durationMs)
-    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? lastTripEnd(trips.map(trip => trip.cue), durationMs)
+    const trips = all.slice(0, MAX_TRIPS), endMs = all[MAX_TRIPS]?.cue ?? durationMs
 
     async function mark() {
       let video
@@ -675,11 +696,13 @@ export function soloUI(React, { jsx, jsxs }, makeWorker) {
       setState('準備影片…')
       try {
         const map = corners?.length === 4 ? courtMap(corners, CORNERS.map(corner => corner.metres)) : undefined
-        const cues = trips.map(trip => trip.cue), fromMs = Math.max(0, cues[0] - 500), live = clip.frames.filter(frame => frame.t >= cues[0] && frame.t < endMs)
+        const cues = trips.map(trip => trip.cue), ends = tripEnds(cues, endMs), fromMs = Math.max(0, cues[0] - 500)
+        // 連續的趟次接成一段，暫停的時間跳過不看
+        const spans = cues.reduce((list, cue, i) => { if (i && ends[i - 1] === cue) list.at(-1)[1] = ends[i]; else list.push([i ? cue : fromMs, ends[i]]); return list }, [])
         video = await openVideo(url)
-        let frames = clip.frames.filter(frame => frame.t < endMs)
-        if (clip.full && live.length / (endMs - cues[0]) * 1000 < ENOUGH_FPS)
-          frames = await retrack(video, fromMs, endMs, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
+        let frames = clip.frames.filter(frame => spans.some(([from, to]) => frame.t >= from && frame.t < to))
+        if (clip.full && tripFps(frames, cues, ends) < ENOUGH_FPS)
+          frames = await retrack(video, spans, makeWorker, percent => { if (!stopped()) setState('逐格分析中 ' + percent + '%，請保持此頁開啟') }, stopped)
         if (stopped()) return
         const found = analyseSolo(frames, cues, { map, aspect: video.videoWidth / video.videoHeight, endMs, known: trips.map(trip => trip.known) })
         await onSave({ ...summarise(found.map((trip, i) => ({ ...trip, id: trips[i].id })).filter((_, i) => !trips[i].void), usual), court: !!map })
@@ -741,9 +764,9 @@ export function thirdStomps(steps) {
 // trips：{ id, cue, known }，known 是多久後才聽得出方向；cue 和 endMs 都是影片時間（毫秒）；offset：感測器時間 + offset = 影片時間
 export function sensorSummary(steps, offset, trips, endMs) {
   const at = steps.map(({ t, foot }) => ({ t: t + offset, foot }))
-  const lastEnd = lastTripEnd(trips.map(trip => trip.cue), endMs)
+  const ends = tripEnds(trips.map(trip => trip.cue), endMs)
   return { trips: trips.map(({ id, cue, known = 0 }, i) => {
-    const own = at.filter(step => step.t >= cue && step.t < (trips[i + 1]?.cue ?? lastEnd))
+    const own = at.filter(step => step.t >= cue && step.t < ends[i])
     // 每秒最多幾步：任一秒內的最大步數
     const fastest = Math.max(0, ...own.map(from => own.filter(step => step.t >= from.t && step.t < from.t + 1000).length))
     const first = own.find(step => step.t >= cue + known)

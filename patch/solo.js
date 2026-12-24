@@ -12,6 +12,9 @@ export const CORNERS = [
 
 // 由四個球場角落（畫面比例 → 公尺）求地面轉換。
 export function courtMap(image, metres) {
+  // 依序繞一圈時，每個轉角都朝同一邊；點錯順序會變成交叉，照算會把正常人說成沒有回位
+  const turns = image.map((a, i) => { const b = image[(i + 1) % 4], c = image[(i + 2) % 4]; return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) })
+  if (Math.abs(turns.reduce((sum, turn) => sum + turn, 0)) !== 4) throw Error('四個角落的順序不對，請按「重新標球場」再點一次。')
   const rows = image.flatMap(([x, y], i) => {
     const [u, v] = metres[i]
     return [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]
@@ -36,13 +39,14 @@ function legMap(frames, aspect) {
 }
 
 // 最後一趟只看到平常的出題間隔為止，之後走回去按停止不算步法。
-export function lastTripEnd(cues, durationMs) {
-  const gaps = cues.slice(1).map((cue, i) => cue - cues[i])
-  return gaps.length ? Math.min(durationMs, cues.at(-1) + median(gaps)) : durationMs
+// 中途暫停出題時，走去按手機那段也不算，所以間隔超過平常兩倍的趟次一樣截短。
+export function tripEnds(cues, durationMs) {
+  const gaps = cues.slice(1).map((cue, i) => cue - cues[i]), usual = median(gaps)
+  return cues.map((cue, i) => gaps.length === 0 ? durationMs : gaps[i] <= usual * 2 ? cues[i + 1] : Math.min(durationMs, cue + usual))
 }
 
-// 模擬顯示有效點位低於每秒 9 格時會亂指錯誤，寧可不給建議。
-const MIN_FPS = 9
+// 模擬顯示有效點位每秒 8.6 格時不會冤枉人，低於 7 格開始亂指，寧可不給建議。
+const MIN_FPS = 8
 
 // 用髖部的左右順序當基準：球員轉身面向鏡頭時，畫面左右會整個相反，不能算交叉。
 // 側身時兩髖幾乎重疊，分不出左右，也不算。
@@ -63,9 +67,17 @@ export function fromKnown(row, task, mode) {
   return { ...row, reaction: cut(row.reaction), arrival: cut(row.arrival) }
 }
 
+// 每秒有幾格拍到腳。暫停或提早離開時人不在畫面裡，那幾趟不算影像不好
+const MIN_TRIP_FPS = 5
+export function tripFps(frames, cues, ends) {
+  const trips = cues.map((cue, i) => ({ seen: frames.filter(({ t }) => t >= cue && t < ends[i]).length, seconds: (ends[i] - cue) / 1000 })).filter(({ seen, seconds }) => seen >= seconds * MIN_TRIP_FPS)
+  return trips.length ? trips.reduce((sum, trip) => sum + trip.seen, 0) / trips.reduce((sum, trip) => sum + trip.seconds, 0) : 0
+}
+
 // known：每個指令發出後，過多久才知道方向（毫秒）
 export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
-  if (frames.length / (endMs - cues[0]) * 1000 < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
+  const ends = tripEnds(cues, endMs)
+  if (tripFps(frames, cues, ends) < MIN_FPS) throw Error('影像品質不足，無法判斷步法。請改善光線或拍攝位置後重錄。')
   const legs = legMap(frames, aspect), ground = map ?? legs
   const raw = frames.map(({ t, points: p }) => { const feet = [(p[4][0] + p[5][0]) / 2, (p[4][1] + p[5][1]) / 2]; return { t, at: ground(feet), near: legs(feet), cross: feetCrossed(p, aspect) } })
   // 前後各 100 ms 的中位數，去掉單格跳點
@@ -80,8 +92,8 @@ export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
   if (waits.length < 2) throw Error('指令發出時沒有拍到雙腳。')
   const base = [median(waits.map(p => p.x)), median(waits.map(p => p.y))]
   const trips = cues.map((cue, i) => {
-    const end = cues[i + 1] ?? endMs, seen = path.filter(p => p.t >= cue && p.t < end)
-    if (seen.length < (end - cue) / 200) return { ok: false }
+    const end = ends[i], seen = path.filter(p => p.t >= cue && p.t < end)
+    if (seen.length < (end - cue) / 1000 * MIN_TRIP_FPS) return { ok: false }
     const from = seen.slice(0, 3), sx = median(from.map(p => p.lx)), sy = median(from.map(p => p.ly))
     // 啟動一律用腿長量：從球網側拍攝時，標球場會放大遠處的誤差，反而量不準
     const moved = seen.map(p => Math.hypot(p.lx - sx, p.ly - sy)), home = seen.map(p => Math.hypot(p.x - base[0], p.y - base[1]))
@@ -107,8 +119,8 @@ export function analyseSolo(frames, cues, { map, aspect, endMs, known = [] }) {
 
 // shortcut: 門檻只用模擬球員設定，累積真人單人練習影片後要重新校準。
 // 每個人的快慢差很多，所以啟動和回位主要跟自己以前比（SLOWER）；LIMITS 只抓慢到明顯不對的。
-// 時間是「量到的值」：啟動會比真實晚約 0.18 秒，回位短約 0.47 秒，因為頭尾的慢速移動看不出來。
-const START_LAG = 180
+// 時間是「量到的值」：啟動會比真實晚約 0.23 秒，回位短約 0.47 秒，因為頭尾的慢速移動看不出來。
+const START_LAG = 225
 export const LIMITS = { start: 1180, recover: 1500, offBase: .8, crosses: 2 }
 const SLOWER = { start: 250, recover: 300 }
 
@@ -122,7 +134,7 @@ export const FLAG_NAMES = { start: '啟動偏慢', recover: '回位偏慢', offB
 const ADVICE = {
   start: '啟動偏慢：聽到指令後先做啟動步，再移動。',
   recover: '回位偏慢：擊球動作做完立刻推回，不要停留。',
-  offBase: '沒有回到基本位置：先回位，再等下一個指令。',
+  offBase: '下一題出來時，還沒回到基本位置：打完立刻推回中心。一直來不及的話，先把出題間隔調長。',
   crosses: '腳步容易交叉：練習一次交叉後就接跨步。',
 }
 
